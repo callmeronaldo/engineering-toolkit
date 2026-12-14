@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "id": "git",
+  "title": "Git Operations",
+  "description": "Analyze and organize Git commits or perform a semantic rebase with a separately reviewable conflict-resolution commit. Rebase changes local history and never pushes automatically.",
+  "skill": "SKILL.md",
+  "entries": {
+    "commit": {
+      "title": "Git Commits",
+      "resource": "references/commit/guide.md"
+    },
+    "rebase": {
+      "title": "Git Rebase",
+      "resource": "references/rebase/guide.md"
+    }
+  },
+  "resources": [
+    "SKILL.md",
+    "references/commit/guide.md",
+    "references/rebase/guide.md",
+    "scripts/branch"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "status": {
+      "description": "Read worktree, index, and untracked file status; does not commit",
+      "program": "git",
+      "args": [
+        "--no-optional-locks",
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all"
+      ],
+      "parameters": {},
+      "effect": "read",
+      "output": "text",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      }
+    },
+    "rebase-start": {
+      "description": "Create backup and temporary branches and start the semantic rebase; fetch origin by default and stop in the temporary worktree on conflict",
+      "program": "bash",
+      "script": "scripts/branch",
+      "args": [
+        "start"
+      ],
+      "parameters": {
+        "branch": {
+          "type": "string",
+          "required": true,
+          "position": 0
+        },
+        "base": {
+          "type": "string",
+          "required": true,
+          "flag": "--base"
+        },
+        "expectedBranch": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-branch"
+        },
+        "expectedBase": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-base"
+        },
+        "noFetch": {
+          "type": "boolean",
+          "required": false,
+          "flag": "--no-fetch"
+        }
+      },
+      "effect": "execute",
+      "output": "text",
+      "exitCodes": {
+        "0": "started-or-conflict"
+      },
+      "commands": [
+        "git"
+      ],
+      "environment": [],
+      "timeoutMs": 600000
+    },
+    "rebase-finish": {
+      "description": "Create the mechanical baseline and review commit, then update the target branch; semantic rebase must be complete first",
+      "program": "bash",
+      "script": "scripts/branch",
+      "args": [
+        "finish"
+      ],
+      "parameters": {
+        "expectedOriginal": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-original"
+        },
+        "expectedBase": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-base"
+        },
+        "expectedSemantic": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-semantic"
+        },
+        "resume": {
+          "type": "boolean",
+          "required": false,
+          "flag": "--resume"
+        }
+      },
+      "effect": "execute",
+      "output": "text",
+      "exitCodes": {
+        "0": "finished"
+      },
+      "commands": [
+        "git"
+      ],
+      "environment": [],
+      "timeoutMs": 1800000
+    },
+    "rebase-status": {
+      "description": "Show rebase status in the current worktree without modifying the repository",
+      "program": "bash",
+      "script": "scripts/branch",
+      "args": [
+        "status"
+      ],
+      "parameters": {},
+      "effect": "read",
+      "output": "text",
+      "exitCodes": {
+        "0": "reported"
+      },
+      "commands": [
+        "git"
+      ],
+      "environment": [],
+      "timeoutMs": 60000
+    },
+    "rebase-abort": {
+      "description": "Abort this tool's rebase, discarding in-progress conflict resolutions; refuse rollback if the target branch moved",
+      "program": "bash",
+      "script": "scripts/branch",
+      "args": [
+        "abort"
+      ],
+      "parameters": {},
+      "effect": "execute",
+      "output": "text",
+      "exitCodes": {
+        "0": "aborted"
+      },
+      "commands": [
+        "git"
+      ],
+      "environment": [],
+      "timeoutMs": 60000
+    }
+  }
+}

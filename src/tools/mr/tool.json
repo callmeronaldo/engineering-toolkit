@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "id": "mr",
+  "title": "Merge Request Operations",
+  "description": "Review GitLab merge requests, assess existing comments, and draft or update descriptions. Publishing requires explicit approval.",
+  "skill": "SKILL.md",
+  "entries": {
+    "review": {
+      "title": "MR Review",
+      "resource": "references/review/guide.md"
+    },
+    "comments": {
+      "title": "MR Comments",
+      "resource": "references/comments/guide.md"
+    },
+    "description": {
+      "title": "MR Description",
+      "resource": "references/description/guide.md"
+    }
+  },
+  "resources": [
+    "SKILL.md",
+    "references/review/guide.md",
+    "references/review/references/comment-publishing.md",
+    "references/review/references/script-usage.md",
+    "scripts/publish.py",
+    "references/comments/guide.md",
+    "references/description/guide.md",
+    "references/description/assets/templates/bugfix.md",
+    "references/description/assets/templates/feature.md",
+    "references/description/references/gitlab-update.md",
+    "scripts/compare-refs.sh"
+  ],
+  "requires": [
+    "gitlab"
+  ],
+  "manualOnly": false,
+  "actions": {
+    "preview": {
+      "description": "Validate the exact payload locally without contacting GitLab",
+      "program": "python3",
+      "args": [
+        "preview"
+      ],
+      "parameters": {
+        "request": {
+          "type": "string",
+          "required": true,
+          "flag": "--request",
+          "file": true
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/publish.py"
+    },
+    "record-approval": {
+      "description": "Record explicit user approval; the model must not invent approval",
+      "program": "python3",
+      "args": [
+        "record-approval"
+      ],
+      "parameters": {
+        "request": {
+          "type": "string",
+          "required": true,
+          "flag": "--request",
+          "file": true
+        },
+        "approvalDir": {
+          "type": "string",
+          "required": true,
+          "flag": "--approval-dir"
+        },
+        "confirmedDigest": {
+          "type": "string",
+          "required": true,
+          "flag": "--confirmed-digest"
+        },
+        "source": {
+          "type": "string",
+          "required": true,
+          "flag": "--source"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/publish.py"
+    },
+    "publish": {
+      "description": "Publish one explicitly approved comment; stop without retrying if the result is unknown",
+      "program": "python3",
+      "args": [
+        "publish"
+      ],
+      "parameters": {
+        "request": {
+          "type": "string",
+          "required": true,
+          "flag": "--request",
+          "file": true
+        },
+        "approval": {
+          "type": "string",
+          "required": true,
+          "flag": "--approval",
+          "file": true
+        },
+        "deliveryDir": {
+          "type": "string",
+          "required": true,
+          "flag": "--delivery-dir"
+        },
+        "confirmedDigest": {
+          "type": "string",
+          "required": true,
+          "flag": "--confirmed-digest"
+        }
+      },
+      "effect": "remote-write",
+      "output": "json",
+      "commands": [
+        "glab"
+      ],
+      "environment": [],
+      "timeoutMs": 660000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/publish.py"
+    },
+    "compare-refs": {
+      "description": "Compare the live remote with HEAD in --cwd; does not sync or push",
+      "program": "bash",
+      "args": [],
+      "parameters": {
+        "remote": {
+          "type": "string",
+          "required": false,
+          "position": 0
+        },
+        "branch": {
+          "type": "string",
+          "required": false,
+          "position": 1
+        }
+      },
+      "effect": "read",
+      "output": "text",
+      "commands": [
+        "git"
+      ],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "same",
+        "1": "different"
+      },
+      "script": "scripts/compare-refs.sh"
+    }
+  }
+}

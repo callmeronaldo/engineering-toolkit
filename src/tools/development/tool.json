@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "development",
+  "title": "Development and Debugging",
+  "description": "Organize investigation, code changes, builds, deployment, and verification as needed. Reuse explicit authorization within its approved targets and effects across stages; ask again only for missing details or expanded scope.",
+  "skill": "SKILL.md",
+  "entries": {
+    "log-query": {
+      "title": "Linux and Windows Logs",
+      "resource": "references/log-query/guide.md"
+    }
+  },
+  "resources": [
+    "SKILL.md",
+    "references/log-query/guide.md"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {}
+}

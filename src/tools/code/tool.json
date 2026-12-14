@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "code",
+  "title": "Code Operations",
+  "description": "Apply portable C/C++ guidance, locate compilation databases, review changes and understand code on request.",
+  "skill": "SKILL.md",
+  "entries": {
+    "cpp": {
+      "title": "C/C++ Coding",
+      "resource": "references/cpp/guide.md"
+    },
+    "review": {
+      "title": "Code Review",
+      "resource": "references/review/guide.md"
+    },
+    "understanding": {
+      "title": "Code Understanding",
+      "resource": "references/understanding/guide.md"
+    }
+  },
+  "resources": [
+    "SKILL.md",
+    "references/cpp/guide.md",
+    "references/cpp/references/style.md",
+    "references/cpp/references/shell-tools.md",
+    "references/cpp/references/static-check.md",
+    "references/cpp/evals/evals.json",
+    "scripts/compile-db.py",
+    "references/review/guide.md",
+    "references/review/references/cpp.md",
+    "references/review/evals/evals.json",
+    "references/understanding/guide.md"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "find-compile-db": {
+      "description": "Find compile databases with an exact local translation-unit path under a specified build root; does not run the compiler or verify target flags",
+      "program": "python3",
+      "script": "scripts/compile-db.py",
+      "args": [],
+      "parameters": {
+        "source": {
+          "type": "string",
+          "required": true,
+          "position": 0
+        },
+        "root": {
+          "type": "string",
+          "required": true,
+          "position": 1
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "matched",
+        "1": "no-match"
+      }
+    }
+  }
+}

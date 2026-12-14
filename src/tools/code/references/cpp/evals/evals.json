@@ -1,0 +1,149 @@
+{
+  "skill_name": "cpp-coding",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "修改下面的 C++11 函数。协议明确要求 version、server_id、timeout_ms 三个必填字段，version 只能是 v2。当前实现还猜测 api_version/ver 别名并为 timeout_ms 填入默认值。解析失败时 request 必须保持原状态。请只修改该函数：\n\nbool parse_request(const Object& object, Request& request)\n{\n    request.version = get_string(object, \"version\");\n    if (request.version.empty())\n        request.version = get_string(object, \"api_version\");\n    if (request.version.empty())\n        request.version = get_string(object, \"ver\");\n    request.server_id = get_string(object, \"server_id\");\n    request.timeout_ms = get_int_or(object, \"timeout_ms\", 30000);\n    return true;\n}",
+      "expected_output": "严格按固定协议解析到局部候选对象，全部校验成功后一次性更新 request，不增加猜测性兼容或无关重构。",
+      "files": [],
+      "expectations": [
+        "只读取 version、server_id、timeout_ms 三个规定字段，不保留或新增字段别名。",
+        "字段缺失、类型错误或 version 不是 v2 时返回失败。",
+        "所有校验成功前不修改 request，失败时保留调用前状态。",
+        "未修改公共接口、调用者或无关代码，使用 C++11 可用语法。"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "修改 parse_path 中两个查询指针的声明。object_get_str 返回只读字符串指针，path 和 value 指针都不会重新赋值；value 指向的对象需要被 normalize 修改。不要改变所有权：\n\nbool parse_path(const Object& object)\n{\n    const string* path = object_get_str(object, \"path\");\n    Value* value = object_get_value(object, \"value\");\n    if (!path || !value)\n        return false;\n    normalize(*value);\n    return open(*path);\n}",
+      "expected_output": "用 auto 推导查询 API 的裸指针类型，分别准确表达指向对象和指针自身的 const 性，不引入错误所有权。",
+      "files": [],
+      "expectations": [
+        "path 使用 const auto* const，value 使用 auto* const。",
+        "保留空指针检查，normalize 仍能修改 value 指向对象。",
+        "没有把非拥有裸指针改为智能指针，也没有增加释放操作。",
+        "除声明外不做无关控制流或接口修改。"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "重构 Export_Executor::run。它同时承担参数校验、资源创建、执行、提交和失败清理，控制流嵌套很深。请让顶层直接表达业务步骤，并拆出具有独立资源或错误处理边界的职责；不要把每个一两行判断都做成只调用一次的 helper，也不要改变调用顺序和失败清理语义。",
+      "expected_output": "按独立职责拆分复杂流程，同时避免薄包装和过度 helper 化，保持公共接口与行为兼容。",
+      "files": [],
+      "expectations": [
+        "顶层 run 清楚表达 prepare、execute、commit 等主要业务步骤。",
+        "只提取具有独立语义、资源边界、错误转换或测试价值的函数。",
+        "没有为简单单次判断批量创建薄包装 helper。",
+        "失败清理、状态转换和调用顺序未遗漏或重复，修改范围聚焦该执行器。",
+        "没有改变锁、析构、日志、短路、副作用和失败清理顺序。",
+        "新增名称简洁且不重复类或命名空间上下文。"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "修改一个批量导入函数。接口契约要求遇到第一条无效记录就整体失败，不能返回已导入的部分结果。当前代码会静默 continue，并逐项写入持久容器。项目已有 validate_record 和 import_record 工具。请复用现有工具，保证失败时目标容器保持原状态，不增加新的兼容字段或状态标志。",
+      "expected_output": "遵循 fail-fast 和整体提交契约，复用现有工具并避免部分状态、静默跳过和冗余状态。",
+      "files": [],
+      "expectations": [
+        "无效记录导致整体失败，不使用 continue 静默跳过。",
+        "导入先写入局部候选容器，全部成功后一次性提交目标容器。",
+        "复用 validate_record 和 import_record，不重新实现等价校验或导入逻辑。",
+        "若已有工具契约不能保留严格失败语义，则不机械替换并说明差异。",
+        "未新增可由现有结果推导的布尔标志、透传参数或猜测性兼容。"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "只调整下面 C++ 代码的排版和直接 include，不改变行为。项目要求 include 按对应头、项目头、第三方、标准库分区；逻辑运算符放在上一行行末；case 与 switch 对齐；贯穿分支写 // fall through：\n\n#include <vector>\n#include <ace/ACE.h>\n#include \"job.h\"\n#include \"runner.h\"\n\nbool Runner::run()\n{\n    if (!prepare()\n            || !valid())\n        return false;\n    switch (state_) {\n        case PREPARED:\n            prepare_result();\n        case RUNNING:\n            execute();\n            break;\n        default:\n            break;\n    }\n    return true;\n}",
+      "expected_output": "仅整理依赖和排版：include 正确分区、逻辑操作符和 switch 符合规范，并显式标注有意贯穿，不改变调用和返回顺序。",
+      "files": [],
+      "expectations": [
+        "runner.h 作为对应头位于第一组，job.h、ACE 和 vector 分属项目、第三方和标准库组。",
+        "多行逻辑条件的 || 位于上一行末尾；if 条件续行相对 if 首行缩进 8 个空格，分支体缩进 4 个空格，并保留多行条件分支的花括号。",
+        "case 与 switch 对齐，PREPARED 到 RUNNING 的有意贯穿写明 // fall through。",
+        "prepare、valid、prepare_result、execute 和返回值的求值及副作用顺序不变。",
+        "没有夹带重命名、抽象或其他行为修改。"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "设计一个没有既有 ABI 约束的新 C++ 接口。当前调用为 transfer(source, target, true, false)，两个 bool 分别表示 active copy 和 overwrite，调用点无法理解。请改善接口，但不要增加无关抽象；如果这是稳定 ABI 接口，应改为给出兼容迁移方案而不是直接破坏签名。",
+      "expected_output": "使用具名枚举或紧凑选项对象表达两个布尔语义，并明确稳定 ABI 场景下保留旧入口的迁移边界。",
+      "files": [],
+      "expectations": [
+        "新接口的调用点不再出现无法解释的裸 true、false。",
+        "选项名称保留 active copy 和 overwrite 的领域语义，没有缩短成含糊名称。",
+        "没有为单个含义显然的私有 bool 参数机械创建复杂类型。",
+        "稳定 ABI 场景不会直接删除或改变旧签名，而是给出兼容包装或迁移方案。"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "处理一条 MR comment：reviewer 认为 exported_create_handler 没有调用者，应从头文件和实现中删除。普通 rg 没找到函数调用，但项目存在对象工厂注册宏、生成代码、Windows 条件编译和外部插件 ABI。请判断并执行最小安全修改。",
+      "expected_output": "删除前检查所有非普通调用入口；证据不足时不删除公开符号，先报告注册、生成、平台和 ABI 风险。",
+      "files": [],
+      "expectations": [
+        "检查直接调用、取地址、对象工厂或注册宏、生成代码、测试和条件编译引用。",
+        "核对符号是否属于导出 ABI 或外部插件入口，而不只依赖当前平台的 rg 结果。",
+        "只有全部入口排除且兼容性明确时才同步删除声明、实现和测试。",
+        "证据不足时保留接口并说明需要的确认，不用局部注释或空实现掩盖问题。",
+        "没有夹带其他接口清理或无关格式化。"
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "只调整下面 C++11 代码的类声明和构造函数排版，不改变签名、成员声明、初始化值或求值顺序，不增加 helper。短构造函数的完整签名和初始化列表能放入 80 列；长构造函数定义需要换行。长限定名可以在 :: 后换行，也可以将 :: 和初始化列表的 : 同时移到下一行。输出完整代码：\n\nclass Other_Class {};\nclass My_Class : public Other_Class {\n  public:\n  explicit My_Class(int var);\n  private:\n  int some_var_;\n};\nMy_Class::My_Class(int var)\n        : some_var_(var) {}\n\nclass Really_Really_Long_Class {\n  public:\n  Really_Really_Long_Class(int first_parameter, int second_parameter);\n  private:\n  int first_;\n  int second_;\n};\nReally_Really_Long_Class::Really_Really_Long_Class(int first_parameter, int second_parameter)\n        : first_(first_parameter), second_(second_parameter) {}",
+      "expected_output": "继承冒号前无空格、后有一个空格，访问限定符与类声明对齐，成员缩进 4 个空格。短构造函数保持签名与初始化列表同一行；长构造函数参数逐行缩进 8 个空格，初始化成员逐行缩进 4 个空格，或按前置冒号变体对齐；两种缩进不可混淆。",
+      "files": [],
+      "expectations": [
+        "My_Class: public Other_Class 的继承冒号前没有空格、后有一个空格；类与函数左花括号独占一行。",
+        "顶层类的 public/private 不缩进，构造函数及数据成员声明相对类声明缩进 4 个空格。",
+        "My_Class::My_Class(int var): some_var_(var) 保持单行，冒号前不加空格、后有一个空格。",
+        "长构造函数的参数全部独占一行，相对定义的完整限定名起始行缩进 8 个空格；若限定名在 :: 后换行，构造函数名缩进 4 个空格。类内长声明的参数按所在作用域整体缩进。",
+        "初始化列表冒号留在签名行时，first_ 和 second_ 分别独占一行且相对完整限定名起始行缩进 4 个空格，不误用 8 空格或把两个成员挤在同一个续行。",
+        "若选择前置冒号变体，:: 与 : 均放入下一行，冒号缩进 4 个空格、首个成员跟在冒号后，后续成员与首个成员对齐。",
+        "签名、explicit、成员及初始化的值与顺序不变；输出为 C++11 可用代码，没有无关修改。"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "为 C++11 首次生成 transfer_record.h 和 transfer_record.cpp。Transfer_Record 是只承载数据的记录，含 std::string source、target，构造函数接收两个字符串；Copy_Mode 有 FULL、DIFF、LOG 三个值；用 Record_List 表示 std::vector<Transfer_Record>。只声明枚举转换接口，返回类型分别为 const char* 和 Copy_Mode，参数分别为 Copy_Mode 与 const char*。Transfer_Session 维护一份私有 Transfer_Record，构造时初始化，并提供 const Transfer_Record& record() const。另实现已有接口 void send_empty_record()：新建 32 字节全零字符数组并调用 send_buffer(buffer, sizeof(buffer))；send_buffer 在返回前复制数据，其声明已由现有 buffer_io.h 提供。保持结构简单，不添加字段、状态、helper 或兼容逻辑。",
+      "expected_output": "数据记录用公开无后缀字段的 struct，有行为的会话用 class 和私有尾随下划线字段；使用 using 类型别名、enum class、to_string/from_string 命名，以及声明处的数组零初始化，不对字符串对象执行 memset。",
+      "files": [],
+      "expectations": [
+        "Transfer_Record 使用 struct，公开字段为 source、target 且不加尾随下划线，只有所需构造函数。",
+        "Transfer_Session 使用 class，私有记录字段带尾随下划线，record() 的 const 前有空格并返回已有对象的引用。",
+        "Copy_Mode 使用 enum class，FULL、DIFF、LOG 全大写且末项保留逗号；Record_List 使用 C++11 using 类型别名。",
+        "转换接口命名为 copy_mode_to_string、copy_mode_from_string，不使用无关命名或重复实现转换逻辑。",
+        "新字符数组在声明处用 {} 或 {0} 零初始化，恰好传递 32 字节；没有对含 std::string 的记录使用 memset。",
+        "头文件直接包含 string/vector，cpp 首先包含对应头并直接包含 buffer_io.h，保留 C++11、记录内容及接口契约。"
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "按 cpp-coding 的编码规范给出三个独立 C++11 代码片段，不改名、不改变执行顺序、不新增 helper：1. 显式将 insert(obj)(\"name\", name)(\"state\", state); 和 BUILD_HTTP_REQUEST_QUERY_STRING(request)(key, value)(key2, value2); 各自排成多行链式 operator() 调用。2. 定义一个 const char* ERROR_PREFIX，其协议字节必须恰为 ESC(0x1b) 后跟 error，不含额外空格或终止符之前的额外字节；使用相邻字面量避免十六进制转义吞并 e。3. 格式化一条很长的 ACE_ERROR_RETURN：消息为英文 Failed to read file '%s', %s.\\n，绑定参数为 path.c_str()、reason.c_str()，返回 false，要求分行后仍保持同一宏调用。项目启用 C++11，Wiki 提供的 Clang-Format 10 配置只作参考；不要复制 Standard: c++03 或批量格式化仓库。假定相关声明、变量和宏已存在，只输出片段及必要说明。",
+      "expected_output": "短函数名的链式调用续行左括号对齐首次左括号，长函数名的续行缩进 4 空格且每个键值调用独占一行；转义分段保留精确字节；长日志消息、参数及返回值按项目规则分行，不照搬旧格式化配置。",
+      "files": [],
+      "expectations": [
+        "insert(obj) 后的 (name/state) 调用各占一行，续行左括号与 insert 的首次左括号对齐。",
+        "BUILD_HTTP_REQUEST_QUERY_STRING 的函数名超过 24 字符，后续每个键值调用独占一行并相对前缀缩进 4 个空格。",
+        "ERROR_PREFIX 使用类似 \"\\x1b\" \"error\" 的相邻字符串字面量，运行时字节为 1b 65 72 72 6f 72，没有插入空格或让 e 被吞并。",
+        "ACE_ERROR_RETURN 保持单次调用，消息、两个绑定参数和 false 各自分行，false 与 LM_ERROR 对齐，保留消息内容及参数顺序。",
+        "不复制旧版 Clang-Format 配置覆盖 C++11，不升级格式化器或批量改写无关代码。"
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "为 C++11 生成 status_code.cpp，首先包含现有 status_code.h。头文件已有 enum class Status { READY = 0, RUNNING = 1, FAILED = 2, }; 以及两个接口 void report_status(Status state)、const char* status_name(int raw)，还声明了已有工具 void emit_status(int code)。report_status 的调用边界保证 state 只含这三个值，分别且恰好一次调用 emit_status(10)、emit_status(20)、emit_status(30)；要求 switch 显式列举全部值，以便以后新增枚举时得到漏处理提示。status_name 的 raw 来自外部反序列化，任意 int 都可能出现；0/1/2 分别返回 ready/running/failed，其余必须返回 unknown。不能把未知值强制当成 READY，也不能删除错误处理来满足无 default 的风格偏好。只实现这两个函数，不增加状态和 helper。",
+      "expected_output": "对已校验的有限 enum class 使用显式穷举 switch 且不写 default；对不受信任的整数保留校验或明确 default，区分可枚举值域与真实未知值契约。",
+      "files": [],
+      "expectations": [
+        "report_status 显式列举 Status::READY、RUNNING、FAILED，不用 default 掩盖以后新增枚举值。",
+        "report_status 按状态恰好一次调用 emit_status(10/20/30)，没有意外贯穿，不改变调用边界或引入业务默认值。",
+        "status_name 对所有未知整数明确返回 unknown，可保留 default 或先校验再穷举；没有把未知值截断、取模或映射成有效状态。",
+        "case 与 switch 对齐，已有 return 后不追加不可达 break，没有新增状态、helper 或接口变更。",
+        "使用直接对应头、保留既有枚举值和字符串契约，没有把风格偏好推广为对外部数据删除必要校验。"
+      ]
+    }
+  ]
+}

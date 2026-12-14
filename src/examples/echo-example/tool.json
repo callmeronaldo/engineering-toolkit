@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "echo-example",
+  "title": "Echo Example",
+  "description": "Minimal external tool example that returns its input without network access or file writes.",
+  "skill": "SKILL.md",
+  "resources": ["SKILL.md", "echo.mjs"],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "echo": {
+      "description": "Return message unchanged to verify argument passing",
+      "program": "node",
+      "script": "echo.mjs",
+      "args": [],
+      "parameters": { "message": { "type": "string", "required": true, "position": 0 } },
+      "effect": "read",
+      "output": "json",
+      "exitCodes": { "0": "success" },
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 10000
+    }
+  }
+}

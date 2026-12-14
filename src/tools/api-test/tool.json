@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "api-test",
+  "title": "API Testing",
+  "description": "Design REST API test cases for a specific issue and, with approval, verify fixes or run functional and regression tests and record results. Use redmine-test-plan for a test scope, strategy, or Redmine Wiki scenarios without running tests.",
+  "skill": "SKILL.md",
+  "resources": [
+    "SKILL.md"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {}
+}

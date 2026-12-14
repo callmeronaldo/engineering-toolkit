@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "plan-review",
+  "title": "Plan Review",
+  "description": "Review the feasibility of implementation, refactoring, migration, database, or agent plans. Check affected components, dependencies, validation, rollback, and stop conditions using evidence.",
+  "skill": "SKILL.md",
+  "resources": [
+    "SKILL.md"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {}
+}

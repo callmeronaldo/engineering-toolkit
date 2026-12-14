@@ -1,0 +1,15 @@
+{
+  "name": "engineering-toolkit",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Portable engineering CLI for skills, resources, project adapters and declared actions",
+  "type": "module",
+  "bin": { "toolkit": "./toolkit" },
+  "pi": { "skills": ["./src/skills/engineering-toolkit"], "extensions": ["./src/extensions/skills.mjs"] },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"src/tests/**/*.test.mjs\"",
+    "check:release": "npm test && node src/tests/offline-package.mjs && node src/tests/task-paths.mjs --adapter --linked"
+  },
+  "files": ["toolkit", "src", "docs/architecture.md", "docs/audit/sources.json", "docs/cli.md", "docs/pi/review.md", "docs/tools/authoring.md", "docs/migration/modules.md", "README.md"]
+}

@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "id": "personal-work",
+  "title": "Personal Work",
+  "description": "Collect and review personal work evidence for timesheets and monthly or quarterly summaries. Personal data sources and periods remain limited to the user's request; timesheet entries require approval.",
+  "skill": "SKILL.md",
+  "entries": {
+    "timesheet": {
+      "title": "Timesheet Review",
+      "resource": "references/timesheet/guide.md"
+    },
+    "summary": {
+      "title": "Work Summary",
+      "resource": "references/summary/guide.md"
+    }
+  },
+  "resources": [
+    "SKILL.md",
+    "references/timesheet/guide.md",
+    "references/timesheet/registration.md",
+    "references/summary/guide.md",
+    "scripts/pi-activity.py",
+    "scripts/merged-stats.mjs"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "pi-activity": {
+      "description": "Personal data: use an explicit root or the persisted Pi session location; filter by message event time and report incomplete coverage",
+      "program": "python3",
+      "args": [],
+      "parameters": {
+        "start": {
+          "type": "string",
+          "required": true,
+          "flag": "--start"
+        },
+        "end": {
+          "type": "string",
+          "required": true,
+          "flag": "--end"
+        },
+        "root": {
+          "type": "string",
+          "required": false,
+          "flag": "--root"
+        },
+        "timezone": {
+          "type": "string",
+          "required": true,
+          "flag": "--timezone"
+        },
+        "layout": {
+          "type": "string",
+          "required": false,
+          "flag": "--layout",
+          "enum": [
+            "grouped",
+            "flat"
+          ]
+        },
+        "evidence": { "type": "boolean", "required": false, "flag": "--evidence" },
+        "maxText": {
+          "type": "integer",
+          "required": false,
+          "flag": "--max-text",
+          "min": 20,
+          "max": 10000
+        }
+      },
+      "effect": "private-read",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/pi-activity.py"
+    },
+    "merged-stats": {
+      "description": "Count added and deleted lines from verified mainline merge snapshots; does not verify event source coverage",
+      "program": "node",
+      "script": "scripts/merged-stats.mjs",
+      "args": [],
+      "parameters": {
+        "events": {
+          "type": "string",
+          "required": true,
+          "flag": "--events",
+          "file": true
+        },
+        "startDate": {
+          "type": "string",
+          "required": true,
+          "flag": "--start-date"
+        },
+        "endDate": {
+          "type": "string",
+          "required": true,
+          "flag": "--end-date"
+        },
+        "timezone": {
+          "type": "string",
+          "required": true,
+          "flag": "--timezone"
+        },
+        "targetBranch": {
+          "type": "string",
+          "required": true,
+          "flag": "--target-branch"
+        },
+        "mainlineRef": {
+          "type": "string",
+          "required": true,
+          "flag": "--mainline-ref"
+        },
+        "evidence": { "type": "boolean", "required": false, "flag": "--evidence" },
+        "mainlineSha": {
+          "type": "string",
+          "required": true,
+          "flag": "--mainline-sha"
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "exitCodes": {
+        "0": "reported"
+      },
+      "commands": [
+        "git"
+      ],
+      "environment": [],
+      "timeoutMs": 120000
+    }
+  }
+}

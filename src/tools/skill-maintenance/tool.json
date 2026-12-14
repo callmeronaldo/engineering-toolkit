@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "skill-maintenance",
+  "title": "Skill Maintenance",
+  "description": "Maintain Skill structure, templates, and quality checks: create or migrate Skills, split long files, check templates, and validate Skills. Use skill-creator for general evaluation and trigger description tuning.",
+  "skill": "SKILL.md",
+  "resources": [
+    "SKILL.md",
+    "assets/templates/knowledge-reference.md.tmpl",
+    "assets/templates/review-writer.md.tmpl",
+    "assets/templates/tool-adapter.md.tmpl",
+    "assets/templates/workflow.md.tmpl",
+    "references/conventions.md",
+    "references/migration-map.md",
+    "scripts/new.sh",
+    "scripts/validate.sh"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "new-skill": {
+      "description": "Create a draft under an explicit root; refuse overwrite and do not register or enable it",
+      "program": "bash",
+      "args": [],
+      "parameters": {
+        "name": {
+          "type": "string",
+          "required": true,
+          "flag": "--name"
+        },
+        "kind": {
+          "type": "string",
+          "required": true,
+          "flag": "--kind",
+          "enum": [
+            "tool-adapter",
+            "workflow",
+            "review-writer",
+            "knowledge-reference"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "required": true,
+          "flag": "--description"
+        },
+        "root": {
+          "type": "string",
+          "required": true,
+          "flag": "--root"
+        },
+        "title": {
+          "type": "string",
+          "required": false,
+          "flag": "--title"
+        }
+      },
+      "effect": "local-write",
+      "output": "text",
+      "commands": [
+        "python3"
+      ],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/new.sh"
+    },
+    "validate-skills": {
+      "description": "Check legacy Skill conventions; requires an explicitly configured external skill-creator with PyYAML",
+      "program": "bash",
+      "args": [],
+      "parameters": {
+        "path": {
+          "type": "string",
+          "required": true,
+          "position": 0
+        },
+        "strict": {
+          "type": "boolean",
+          "required": false,
+          "flag": "--strict"
+        }
+      },
+      "effect": "read",
+      "output": "text",
+      "commands": [
+        "python3"
+      ],
+      "environment": [
+        "SKILL_CREATOR_DIR"
+      ],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/validate.sh"
+    }
+  }
+}

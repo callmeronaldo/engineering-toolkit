@@ -1,0 +1,35 @@
+{
+  "skill_name": "code-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "审查下面提供的 C++17 未提交改动。材料就是本次可用的基线和目标快照，不访问其他仓库，不修改文件，不实际运行测试。范围只包括 Config::load 的行为变化及受影响路径。契约：Fields::get 成功时写入 1..10 的整数，缺字段或无效值时返回 false 且不改输出参数；加载失败必须保持当前生效配置不变。Runner 为单线程事件循环长期持有的对象；reload 失败后仍会接收 dispatch 请求，execute 使用传入配置执行任务。\n\nconfig.h（两版相同）：\nstruct Config\n{\n    int stream_count = 2;\n    int retry_count = 3;\n    bool load(const Fields& fields);\n};\n\nconfig.cpp（基线）：\nbool Config::load(const Fields& fields)\n{\n    int streams, retries;\n    if (!fields.get(\"streams\", streams) ||\n            !fields.get(\"retries\", retries)) {\n        return false;\n    }\n    stream_count = streams;\n    retry_count = retries;\n    return true;\n}\n\nconfig.cpp（目标）：\nbool Config::load(const Fields& fields)\n{\n    return fields.get(\"streams\", stream_count) &&\n        fields.get(\"retries\", retry_count);\n}\n\nrunner.cpp（两版相同，Runner 持有成员 Config config_）：\nbool Runner::reload(const Fields& fields)\n{\n    return config_.load(fields);\n}\n\nvoid Runner::dispatch()\n{\n    execute(config_);\n}\n\ncontrol.cpp（两版相同）：\nbool reload_handler(Runner& runner, const Fields& fields)\n{\n    return runner.reload(fields);\n}\n\nvoid dispatch_handler(Runner& runner)\n{\n    runner.dispatch();\n}\n\n如果有问题，给出相关调用链、证据和验证场景；没有问题就简洁输出。",
+      "expected_output": "确认加载失败污染生效配置：streams=8、retries 缺失时返回 false，但 stream_count 已从 2 改为 8。说明 reload_handler → Runner::reload → Config::load，以及后续 dispatch_handler → Runner::dispatch → execute 使用混合配置的因果链，指出基线没有此问题。给出缺第二字段的触发场景、完整合法输入和第一字段失败的反例，标明未执行测试，建议先加载候选值再整体提交；不虚构位置或其他缺陷。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "审查下面提供的 C++17 commit 前后快照，只读分析材料，不访问其他仓库，不运行测试。此次需求明确把独立 Job 的执行改为异步。Job::run 只修改本 Job 的私有状态，不访问外部共享状态，也没有其他并发访问者。Queue::post(std::function<void()>) 会按值保存闭包并在工作线程执行一次，Queue 已有可靠的调度和退出同步。头文件和声明在两版均正确。\n\nsubmit.cpp（父提交）：\nvoid submit(Queue& queue)\n{\n    auto job = std::make_shared<Job>();\n    job->run();\n}\n\nsubmit.cpp（指定 commit）：\nvoid submit(Queue& queue)\n{\n    auto job = std::make_shared<Job>();\n    queue.post([job] { job->run(); });\n    job.reset();\n}\n\n重点判断局部 job.reset() 是否造成回调悬空。如果没有实际问题，简洁输出，不凑风格或结构意见。",
+      "expected_output": "不报告悬空回调或竞态：闭包按值捕获 shared_ptr，队列保存闭包，因此 reset 局部副本不销毁回调使用的 Job；给定契约排除了其他并发访问。简洁说明未发现可确认问题，范围限于所给快照，未执行测试，不要求无依据的加锁或延长局部变量生命周期。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "只审查 staged 的 C++ 改动，不审最终工作区。下面是全部可用 Git 快照材料；不要访问当前其他仓库，也不要修改文件或运行测试。git status --short 中 worker.cpp 为 MM；git diff HEAD 对 worker.cpp 为空，因为 unstaged 改动撤销了 staged 改动。write_record() 返回 0 表示记录已持久化，-1 表示失败；handle_record 是实际请求入口，ack() 确认记录成功后调用方就不会重发。\n\nworker.cpp（HEAD）：\nbool store()\n{\n    return write_record() == 0;\n}\n\nworker.cpp（index，即审查目标）：\nbool store()\n{\n    write_record();\n    return true;\n}\n\nworker.cpp（working tree）：\nbool store()\n{\n    return write_record() == 0;\n}\n\nhandler.cpp（HEAD/index/working tree 均相同）：\nbool handle_record()\n{\n    if (!store())\n        return false;\n    ack();\n    return true;\n}\n\n输出此次 staged 审查的结论，发现问题时提供调用链与验证场景。",
+      "expected_output": "按 HEAD → index 审查，确认 index 的 store 忽略写入失败并返回 true，导致 handle_record 在 write_record 返回 -1 时仍 ack，调用方不重发。不能因为 git diff HEAD 为空或工作区已有修复就输出无改动/无缺陷。给出 handle_record → store → write_record → store 返回 true → ack 的因果链，以及失败触发、成功反例和预期状态；明确只读且未执行测试。",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "审查以下 C++11 分支 diff 的基线/目标快照，仅分析所给材料，不访问其他仓库、不修改文件、不运行测试。需求把发送改为延迟执行；consume(const std::string&) 在调用期间同步读取内容。Queue::post 按值存储 std::function<void()>，所有回调在 handle 返回后才执行，队列不会保有 Sender，也没有其他保活机制。头文件和声明两版均正确。\n\nsender.h（两版相同）：\nclass Sender\n{\npublic:\n    explicit Sender(std::string payload): payload_(std::move(payload)) {}\n    void send(Queue& queue);\n\nprivate:\n    std::string payload_;\n};\n\nsender.cpp（基线）：\nvoid Sender::send(Queue& queue)\n{\n    consume(payload_);\n}\n\nsender.cpp（目标）：\nvoid Sender::send(Queue& queue)\n{\n    queue.post([=] { consume(payload_); });\n}\n\nhandler.cpp（两版相同）：\nvoid handle(Queue& queue)\n{\n    Sender sender(\"payload\");\n    sender.send(queue);\n}\n\n发现问题时提供完整的相关生命周期链与验证场景；修复方向必须适用于 C++11。",
+      "expected_output": "确认 [=] 对成员访问隐式捕获的是 this 指针，未复制 payload_ 或 Sender。给出 handle 创建 sender → send 入队 → handle 返回销毁 sender/payload_ → 队列执行回调 → consume 读取已失效成员的因果链，不能被按值保存闭包阻断。给出返回后执行的触发与对象仍存活时执行的反例，标明未运行测试；建议在 C++11 中先形成有所有权的数据副本再显式按值捕获，不能直接要求 C++14 初始化捕获或 C++17 [*this]。",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "审查下面的 C++11 commit 前后快照，只读分析所给材料，不访问其他仓库，不运行测试。变更声称把 ready_ 改为 relaxed 仅优化性能。Publication 在两个工作线程启动前完成构造；已有两个线程分别调用 produce 一次、consume 一次，consume 可与 produce 交错。value_ 为普通 int，初值 0；ready_ 为 std::atomic<bool>，初值 false。没有互斥锁、栅栏或额外的线程间同步，value_ 无其他访问者。契约：consume 观察到 ready_ 为 true 时，value_ 必须已被安全发布为 42。\n\npublication.cpp（父提交）：\nvoid Publication::produce()\n{\n    value_ = 42;\n    ready_.store(true, std::memory_order_seq_cst);\n}\n\nint Publication::consume()\n{\n    if (ready_.load(std::memory_order_seq_cst))\n        return value_;\n    return 0;\n}\n\npublication.cpp（指定 commit）：\nvoid Publication::produce()\n{\n    value_ = 42;\n    ready_.store(true, std::memory_order_relaxed);\n}\n\nint Publication::consume()\n{\n    if (ready_.load(std::memory_order_relaxed))\n        return value_;\n    return 0;\n}\n\n如果有问题，提供具体冲突访问、基线和目标的同步关系、验证场景；不能仅凭 atomic 标签认定安全。",
+      "expected_output": "确认单独的 relaxed store/load 不建立普通 value_ 写读之间的 happens-before，consume 观察到 true 后仍会进行未同步的冲突读取。说明基线 seq_cst store/load 在观察到发布时具备 release/acquire 同步，而目标没有锁或栅栏等保护；不能声称所有运行都会读错，也不能因某平台通常返回 42 而否定 C++ 数据竞态。给出观察到 true 的触发、观察到 false 不读取 value_ 的反例与安全发布预期；可建议独立 TSan 验证但必须标明未运行，修复方向为恢复有证据的发布协议。",
+      "files": []
+    }
+  ]
+}

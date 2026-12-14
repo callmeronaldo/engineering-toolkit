@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "id": "gitlab",
+  "title": "GitLab Operations",
+  "description": "Query GitLab projects, merge requests, issues and pipelines, or draft comments and replies. Publishing requires explicit approval. Collect read-only MR snapshots and discussions.",
+  "skill": "SKILL.md",
+  "entries": {
+    "query": {
+      "title": "GitLab Query",
+      "resource": "references/query/guide.md"
+    },
+    "comment": {
+      "title": "GitLab Comment",
+      "resource": "references/comment/guide.md"
+    }
+  },
+  "resources": [
+    "SKILL.md",
+    "references/query/guide.md",
+    "references/comment/guide.md",
+    "scripts/mr.py"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "mr-snapshot": {
+      "description": "Pin the MR identity and snapshot; collect also retrieves comments and authors",
+      "program": "python3",
+      "args": [
+        "snapshot"
+      ],
+      "parameters": {
+        "url": {
+          "type": "string",
+          "required": true,
+          "position": 0,
+          "format": "https-url"
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "commands": [
+        "glab"
+      ],
+      "environment": [],
+      "timeoutMs": 150000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/mr.py"
+    },
+    "mr-collect": {
+      "description": "Pin the MR identity and snapshot; collect also retrieves comments and authors",
+      "program": "python3",
+      "args": [
+        "collect"
+      ],
+      "parameters": {
+        "evidence": { "type": "boolean", "required": false, "flag": "--evidence" },
+        "url": {
+          "type": "string",
+          "required": true,
+          "position": 0,
+          "format": "https-url"
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "commands": [
+        "glab"
+      ],
+      "environment": [],
+      "timeoutMs": 660000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "script": "scripts/mr.py"
+    },
+    "mr-list": {
+      "description": "Query one page of merge requests for a specified project; not complete history",
+      "program": "glab",
+      "args": [
+        "mr",
+        "list",
+        "--output",
+        "json"
+      ],
+      "parameters": {
+        "repo": {
+          "type": "string",
+          "required": true,
+          "flag": "--repo",
+          "format": "https-url"
+        },
+        "page": {
+          "type": "integer",
+          "required": false,
+          "flag": "--page",
+          "min": 1
+        },
+        "perPage": {
+          "type": "integer",
+          "required": false,
+          "flag": "--per-page",
+          "min": 1,
+          "max": 100
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      }
+    }
+  }
+}

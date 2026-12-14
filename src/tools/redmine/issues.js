@@ -1,0 +1,391 @@
+"use strict";
+
+const fs = require("fs");
+const { requireArg, requireQuery, ensureBaseUrl, pickDefined, search, request } = require("./client");
+const { listVersions } = require("./projects");
+const { formatAttachmentList } = require("./attachments");
+
+function formatIssueBlock(issue) {
+  const title = issue.subject || issue.title || (issue.id ? `Issue ${issue.id}` : "Issue");
+  const status = issue.status?.name || "-";
+  const project = issue.project?.name || "-";
+  const version = issue.fixed_version?.name || "-";
+  const assignedTo = issue.assigned_to?.name || "-";
+  const priority = issue.priority?.name || "-";
+  const createdAt = issue.created_on || "-";
+  const updatedAt = issue.updated_on || "-";
+  const issueId = issue.id !== undefined ? issue.id : "-";
+
+  return [
+    `# ${title}`,
+    "",
+    `- id: ${issueId}`,
+    `- status: ${status}`,
+    `- project: ${project}`,
+    `- version: ${version}`,
+    `- assigned_to: ${assignedTo}`,
+    `- priority: ${priority}`,
+    `- created_at: ${createdAt}`,
+    `- updated_at: ${updatedAt}`,
+  ].join("\n");
+}
+
+function formatIssueDetailOutput(issue, maps = {}) {
+  const header = formatIssueBlock(issue);
+  const description = issue.description ? String(issue.description) : "";
+  const attachments = formatAttachmentList(issue.attachments);
+  const activity = formatIssueJournals(issue.journals, maps);
+  return [header, "## Description", description, "## Attachments", attachments, "## Activity", activity].join("\n\n");
+}
+
+function formatIssueJournals(journals, maps = {}) {
+  if (!journals?.length) return "No activity.";
+
+  const attrMaps = {
+    status_id: maps.status || {},
+    priority_id: maps.priority || {},
+    fixed_version_id: maps.version || {},
+  };
+
+  const blocks = [];
+
+  for (const journal of journals) {
+    const user = journal.user?.name || "-";
+    const createdAt = journal.created_on || "-";
+    const notes = journal.notes?.trim() || "";
+    const details = journal.details || [];
+
+    const detailLines = details.map((detail) => {
+      const { name = "-", property = "-" } = detail;
+      let oldValue = detail.old_value !== undefined ? String(detail.old_value) : "-";
+      let newValue = detail.new_value !== undefined ? String(detail.new_value) : "-";
+
+      if (property === "attr" && attrMaps[name]) {
+        oldValue = attrMaps[name][oldValue] || oldValue;
+        newValue = attrMaps[name][newValue] || newValue;
+      }
+      return `- ${property}:${name} ${oldValue} -> ${newValue}`;
+    });
+
+    const section = [
+      `### ${createdAt} ${user}`,
+      ...(notes ? ["```\n" + notes + "\n```"] : []),
+      ...(detailLines.length > 0 ? detailLines : []),
+    ].join("\n");
+    blocks.push(section);
+  }
+  return blocks.join("\n\n");
+}
+
+
+function formatIssueListOutput(issues) {
+  if (!issues?.length) return "No issues.";
+  return issues.map((issue) => formatIssueBlock(issue)).join("\n\n");
+}
+
+function formatTrackerList(trackers) {
+  if (!trackers?.length) return "No trackers.";
+  return trackers.map((tracker) => [
+    `# ${tracker.name}`,
+    `- id: ${tracker.id}`,
+    ...(tracker.description ? [`- description: ${tracker.description}`] : []),
+    ...(tracker.default_status ? [`- default_status: ${tracker.default_status.name}`] : []),
+  ].join("\n")).join("\n\n");
+}
+
+function formatIssueStatusList(statuses) {
+  if (!statuses?.length) return "No issue statuses.";
+  return statuses.map((status) => [
+    `# ${status.name}`,
+    `- id: ${status.id}`,
+    `- is_closed: ${status.is_closed ? "true" : "false"}`,
+    ...(status.description ? [`- description: ${status.description}`] : []),
+  ].join("\n")).join("\n\n");
+}
+
+async function getEnumMap(endpoint, arrayKey) {
+  const response = await request("GET", endpoint);
+  const items = response[arrayKey] || [];
+  return Object.fromEntries(
+    items
+      .filter((item) => item?.id !== undefined && item.name)
+      .map((item) => [String(item.id), item.name])
+  );
+}
+
+async function getIssueStatusMap() {
+  return getEnumMap("/issue_statuses.json", "issue_statuses");
+}
+
+async function getIssuePriorityMap() {
+  return getEnumMap("/enumerations/issue_priorities.json", "issue_priorities");
+}
+
+async function searchIssueStatuses(args) {
+  const query = requireQuery(args);
+  const data = await request("GET", "/issue_statuses.json");
+  const needle = query.toLowerCase();
+  const matches = (data.issue_statuses || [])
+    .filter((status) => status?.name?.toLowerCase().includes(needle));
+
+  return {
+    query,
+    total_matches: matches.length,
+    matches,
+  };
+}
+
+async function handleIssueSearch(args) {
+  const results = await search(args, "issues");
+  return results
+    .map((result) => [
+      `## ${result.title}`,
+      `- id: ${result.id}`,
+      `- datetime: ${result.datetime}`,
+    ].join("\n"))
+    .join("\n\n");
+}
+
+async function handleIssueGet(args) {
+  requireArg(args, "issue_id");
+  const response = await request("GET", `/issues/${args.issue_id}.json`, {
+    query: { include: "journals,attachments" },
+  });
+  const [statusMap, priorityMap, versionData] = await Promise.all([
+    getIssueStatusMap(),
+    getIssuePriorityMap(),
+    listVersions(),
+  ]);
+  return formatIssueDetailOutput(response.issue || {}, {
+    status: statusMap,
+    priority: priorityMap,
+    version: versionData.versions || {},
+  });
+}
+
+async function handleIssueCreateOptions(args) {
+  for (const key of ["project_id", "tracker_id"]) {
+    if (!/^[1-9]\d*$/.test(args[key]) || !Number.isSafeInteger(Number(args[key]))) {
+      throw new Error(`Expected a positive integer for ${key}.`);
+    }
+  }
+  const { project } = await request("GET", `/projects/${args.project_id}.json`, {
+    query: { include: "trackers,issue_custom_fields" },
+  });
+  if (project?.id !== Number(args.project_id) || !Array.isArray(project.trackers) || !Array.isArray(project.issue_custom_fields)) {
+    throw new Error("Project response lacks issue creation metadata.");
+  }
+  const tracker = project.trackers.find(item => item.id === Number(args.tracker_id));
+  if (!tracker) throw new Error("Tracker is not enabled for the project.");
+  const [fields, versions] = await Promise.all([
+    request("GET", "/custom_fields.json"),
+    request("GET", `/projects/${args.project_id}/versions.json`),
+  ]);
+  if (!Array.isArray(fields.custom_fields) || !Array.isArray(versions.versions)) {
+    throw new Error("Incomplete custom field or version metadata.");
+  }
+  const enabled = new Set(project.issue_custom_fields.map(field => field.id));
+  const customFields = fields.custom_fields.filter(field => enabled.has(field.id) &&
+    field.trackers?.some(item => item.id === tracker.id));
+  const openVersions = versions.versions.filter(version => version.status === "open");
+  openVersions.sort((a, b) => (a.due_date || "9999-99-99").localeCompare(b.due_date || "9999-99-99") || a.id - b.id);
+  const recommended = tracker.name === "Bug" && openVersions.find(version => version.name.trim().startsWith("8.0:"));
+  return {
+    project: { id: project.id, name: project.name, identifier: project.identifier },
+    tracker,
+    custom_fields: customFields,
+    open_versions: openVersions,
+    recommended_fixed_version_id: recommended?.id ?? null,
+  };
+}
+
+function readIssueInput(file) {
+  return new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(file));
+}
+
+function validateCustomFields(submitted, fields, partial = false) {
+  if (!Array.isArray(submitted)) throw new Error("Expected a custom fields JSON array.");
+  const byId = new Map(fields.map(field => [field.id, field]));
+  const values = new Map();
+  for (const entry of submitted) {
+    if (!entry || !Number.isSafeInteger(entry.id) || entry.id <= 0 ||
+        Object.keys(entry).some(key => key !== "id" && key !== "value") ||
+        !(typeof entry.value === "string" || (Array.isArray(entry.value) && entry.value.every(value => typeof value === "string")))) {
+      throw new Error("Expected custom fields with positive integer id and string or string-array value.");
+    }
+    const { id, value } = entry;
+    if (values.has(id)) throw new Error(`Duplicate custom field ID: ${id}.`);
+    const field = byId.get(id);
+    if (!field) throw new Error(`Custom field ${id} is not enabled for the project and tracker.`);
+    if (Boolean(field.multiple) !== Array.isArray(value)) {
+      throw new Error(`Custom field ${id} (${field.name}) has incorrect value multiplicity.`);
+    }
+    const choices = field.possible_values?.map(item => String(item.value)) || [];
+    if (choices.length && [value].flat().some(item => item !== "" && !choices.includes(item))) {
+      throw new Error(`Custom field ${id} (${field.name}) has an invalid value; query issue-create-options for allowed values.`);
+    }
+    values.set(id, value);
+  }
+  for (const field of fields) {
+    if (partial && !values.has(field.id)) continue;
+    const value = values.has(field.id) ? values.get(field.id) : field.default_value;
+    if (field.is_required && ![value].flat().some(item => item != null && String(item).trim())) {
+      throw new Error(`Required custom field ${field.id} (${field.name}) is missing or empty.`);
+    }
+  }
+}
+
+function issueText(args, key) {
+  const text = args[key], file = args[`${key}_file`];
+  if (file !== undefined && text !== undefined) {
+    throw new Error(`Use either --${key} or --${key}-file, not both.`);
+  }
+  if (text !== undefined && typeof text !== "string") throw new Error(`Expected a ${key} string.`);
+  return file === undefined ? text : readIssueInput(file);
+}
+
+function issueFields(args) {
+  if (args.subject !== undefined && (typeof args.subject !== "string" || !args.subject.trim())) {
+    throw new Error("Expected a nonempty subject.");
+  }
+  const issue = pickDefined({
+    subject: args.subject,
+    description: issueText(args, "description"),
+    tracker_id: args.tracker_id,
+    assigned_to_id: args.assigned_to_id,
+    status_id: args.status_id,
+    priority_id: args.priority_id,
+    fixed_version_id: args.fixed_version_id,
+    parent_issue_id: args.parent_issue_id,
+  });
+  for (const [key, value] of Object.entries(issue)) {
+    if (key.endsWith("_id") && (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))) {
+      throw new Error(`Expected a positive integer for ${key}.`);
+    }
+  }
+  return issue;
+}
+
+async function readCustomFields(file, projectId, trackerId, versionId, partial = false) {
+  let submitted;
+  try {
+    submitted = JSON.parse(readIssueInput(file));
+  } catch {
+    throw new Error("Expected a UTF-8 JSON custom fields file.");
+  }
+  const options = await handleIssueCreateOptions({ project_id: projectId, tracker_id: trackerId });
+  validateCustomFields(submitted, options.custom_fields, partial);
+  if (versionId !== undefined && !options.open_versions.some(version => version.id === Number(versionId))) {
+    throw new Error("Selected version is not open and available to the project.");
+  }
+  return submitted;
+}
+
+async function handleIssueCreate(args) {
+  requireArg(args, "project_id");
+  requireArg(args, "subject");
+  if (!/^[1-9]\d*$/.test(args.project_id) || !Number.isSafeInteger(Number(args.project_id))) {
+    throw new Error("Expected a positive integer for project_id.");
+  }
+  const issue = { project_id: args.project_id, ...issueFields(args) };
+  if (args.custom_fields_file !== undefined) {
+    requireArg(args, "tracker_id");
+    issue.custom_fields = await readCustomFields(args.custom_fields_file, args.project_id, issue.tracker_id, issue.fixed_version_id);
+  }
+  const response = await request("POST", "/issues.json", { body: { issue } });
+  if (!Number.isSafeInteger(response?.issue?.id) || response.issue.id <= 0) {
+    throw new Error("Issue creation response has no valid issue ID; verify the remote result before retrying.");
+  }
+  return { ...response, issue_url: new URL(`issues/${response.issue.id}`, ensureBaseUrl()).href };
+}
+
+async function getIssueRecord(id, journals) {
+  const { issue } = await request("GET", `/issues/${id}.json`, journals ? { query: { include: "journals" } } : {});
+  if (issue?.id !== Number(id) || (journals && !Array.isArray(issue.journals))) {
+    throw new Error("Issue response does not contain the expected issue or journals.");
+  }
+  return issue;
+}
+
+async function updateIssue(args, changes) {
+  const id = args.issue_id;
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) throw new Error("Expected a positive issue ID.");
+  if (!Object.keys(changes).length && args.custom_fields_file === undefined) throw new Error("No issue changes specified.");
+  const hasNotes = changes.notes !== undefined;
+  if (hasNotes && !changes.notes.trim()) throw new Error("Expected nonempty reply notes.");
+  const before = await getIssueRecord(id, hasNotes);
+  if (args.custom_fields_file !== undefined) {
+    const fields = await readCustomFields(args.custom_fields_file, before.project?.id,
+      changes.tracker_id ?? before.tracker?.id, changes.fixed_version_id, true);
+    if (fields.length) changes.custom_fields = fields;
+  }
+  if (!Object.keys(changes).length) throw new Error("No issue changes specified.");
+  await request("PUT", `/issues/${id}.json`, { body: { issue: changes } });
+  const issue = await getIssueRecord(id, hasNotes);
+  for (const [key, value] of Object.entries(changes)) {
+    if (key === "notes" || key === "custom_fields") continue;
+    const actual = key === "parent_issue_id" ? issue.parent?.id : key.endsWith("_id") ? issue[key.slice(0, -3)]?.id : issue[key];
+    if (actual == null || String(actual) !== value) throw new Error(`Updated ${key} did not match the requested value; verify the remote result before retrying.`);
+  }
+  for (const { id: fieldId, value } of changes.custom_fields || []) {
+    const actual = issue.custom_fields?.find(field => field.id === fieldId)?.value;
+    const matched = Array.isArray(value) ? Array.isArray(actual) && JSON.stringify(actual.map(String).sort()) === JSON.stringify([...value].sort()) : actual != null && String(actual) === value;
+    if (!matched) throw new Error(`Updated custom field ${fieldId} did not match; verify the remote result before retrying.`);
+  }
+  let journal;
+  if (hasNotes) {
+    const existing = new Set(before.journals.map(item => item.id));
+    journal = issue.journals.find(item => Number.isSafeInteger(item.id) && item.id > 0 && !existing.has(item.id) && item.notes === changes.notes);
+    if (!journal) throw new Error("New reply journal was not confirmed; verify the remote result before retrying.");
+  }
+  return { issue, issue_url: new URL(`issues/${id}`, ensureBaseUrl()).href, ...(journal ? { journal_id: journal.id } : {}) };
+}
+
+async function handleIssueUpdate(args) {
+  return updateIssue(args, { ...issueFields(args), ...pickDefined({ notes: issueText(args, "notes") }) });
+}
+
+async function handleIssueReply(args) {
+  const notes = issueText(args, "notes");
+  if (notes === undefined) throw new Error("Missing reply notes.");
+  return updateIssue({ issue_id: args.issue_id }, { notes });
+}
+
+async function handleIssueList(args) {
+  const response = await request("GET", "/issues.json", {
+    query: pickDefined({
+      project_id: args.project_id,
+      status_id: args.status_id,
+      assigned_to_id: args.assigned_to_id,
+      tracker_id: args.tracker_id,
+      fixed_version_id: args.fixed_version_id,
+      limit: args.limit,
+      offset: args.offset,
+    }),
+  });
+  return formatIssueListOutput(response.issues || []);
+}
+
+async function handleTrackerList() {
+  const data = await request("GET", "/trackers.json");
+  return formatTrackerList(data.trackers || []);
+}
+
+async function handleIssueStatusList() {
+  const data = await request("GET", "/issue_statuses.json");
+  return formatIssueStatusList(data.issue_statuses || []);
+}
+
+module.exports = {
+  getIssueStatusMap,
+  handleIssueStatusList,
+  searchIssueStatuses,
+  handleTrackerList,
+  handleIssueSearch,
+  handleIssueGet,
+  handleIssueList,
+  handleIssueCreateOptions,
+  handleIssueCreate,
+  handleIssueUpdate,
+  handleIssueReply,
+};

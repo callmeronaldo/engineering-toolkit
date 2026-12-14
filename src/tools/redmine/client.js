@@ -1,0 +1,129 @@
+"use strict";
+
+
+
+function requireArg(args, name) {
+  if (args[name] === undefined) {
+    const cliName = name.replace(/_/g, "-"); // Convert underscores to hyphens for error message
+    throw new Error(`Missing required argument --${cliName}`);
+  }
+}
+
+function requireQuery(args) {
+  const query = (args.q || args.query || "").trim();
+  if (!query) {
+    throw new Error("Missing required argument --q or --query");
+  }
+  return query;
+}
+
+function ensureBaseUrl() {
+  let baseUrl = process.env.REDMINE_BASE_URL || process.env.REDMINE_URL;
+  if (!baseUrl) {
+    throw new Error("Missing REDMINE_BASE_URL environment variable.");
+  }
+  const parsed = new URL(baseUrl);
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("REDMINE_BASE_URL must be an HTTP(S) base URL without credentials, query or fragment.");
+  }
+  if (!baseUrl.endsWith("/")) {
+    baseUrl += "/";
+  }
+  return baseUrl;
+}
+
+function toBoolParam(value) {
+  if (value === undefined) return undefined;
+  if (value === true) return 1;
+  const normalized = String(value).toLowerCase();
+  if (["true", "1", "yes"].includes(normalized)) return 1;
+  if (["false", "0", "no"].includes(normalized)) return 0;
+  return value;
+}
+
+function pickDefined(obj) {
+  const out = {};
+  Object.keys(obj).forEach((key) => {
+    if (obj[key] !== undefined) {
+      out[key] = obj[key];
+    }
+  });
+  return out;
+}
+
+async function search(args, type) {
+  requireQuery(args);
+  const query = pickDefined({
+    limit: args.limit,
+    offset: args.offset,
+    q: args.q || args.query,
+    scope: "all",
+    all_words: toBoolParam(args.all_words),
+    titles_only: toBoolParam(args.titles_only),
+    open_issues: toBoolParam(args.open_issues),
+    attachments: args.attachments,
+    [type]: 1,
+  });
+  const response = await request("GET", "/search.json", { query });
+  return response.results || [];
+}
+
+async function request(method, endpoint, options = {}) {
+  const baseUrl = ensureBaseUrl();
+  const normalizedEndpoint = endpoint.replace(/^\/+/, "");
+  const url = new URL(normalizedEndpoint, baseUrl);
+  if (options.query) {
+    Object.entries(options.query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        url.searchParams.set(key, String(value));
+      }
+    });
+  }
+
+  const headers = {
+    Accept: "application/json",
+  };
+
+  if (process.env.REDMINE_API_KEY) {
+    headers["X-Redmine-API-Key"] = process.env.REDMINE_API_KEY;
+  }
+
+  let body;
+  if (options.body) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
+
+  const response = await fetch(url.toString(), {
+    method,
+    headers,
+    body,
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (!response.ok) {
+    const message = `Request failed: ${response.status} ${response.statusText}`;
+    throw new Error(message);
+  }
+
+  if (options.raw) {
+    const arrayBuffer = await response.arrayBuffer();
+    return {
+      data: Buffer.from(arrayBuffer),
+      headers: response.headers,
+    };
+  }
+
+  if (method === "PUT" && response.status === 204) return null;
+  return response.json();
+}
+
+module.exports = {
+  requireArg,
+  requireQuery,
+  ensureBaseUrl,
+  pickDefined,
+  search,
+  request,
+};
