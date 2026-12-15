@@ -372,6 +372,15 @@ export async function main(argv = process.argv.slice(2)) {
     if (!tool.definition.resources.includes(relative) && tool.definition.skill) relative = path.posix.join(path.posix.dirname(tool.definition.skill), relative);
     // Do not normalize a caller's traversal into an otherwise valid resource.
     check(!args[1].split(/[\\/]/).some(part => part === '..' || part === '.') && !path.isAbsolute(args[1]), 'PATH', 'Resource traversal is not allowed');
+    // Older project adapters use the former guide and nested reference paths.
+    if (tool.source === 'builtin' && !tool.definition.resources.includes(relative)) {
+      const guide = /^references\/([a-z-]+)\/guide\.md$/.exec(relative);
+      if (guide && tool.definition.id !== 'redmine') {
+        relative = tool.definition.entries?.[guide[1]]?.resource ?? relative;
+      } else {
+        relative = relative.replace(/^references\/(cpp|review|description)\/references\/([a-z-]+\.md)$/, 'references/$1/$2');
+      }
+    }
     check(tool.definition.resources.includes(relative), 'RESOURCE', 'Resource is not declared');
     const data = fs.readFileSync(inside(tool.root, relative));
     if (options.json) json({ path: relative, encoding: isUtf8(data) ? 'utf8' : 'base64', content: data.toString(isUtf8(data) ? 'utf8' : 'base64') });

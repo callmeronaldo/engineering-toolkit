@@ -65,8 +65,18 @@ test('flattened built-ins remain available but invalidate old action previews', 
   assert.equal(current.status, 0);
   assert.notEqual(current.body.data.confirmation, preview.confirmation);
   assert.equal(call('run', 'git', 'rebase-abort', '--confirm', preview.confirmation).body.error.code, 'CONFIRMATION');
-  assert.equal(call('resource', 'git', 'git/references/rebase/guide.md').body.error.code, 'RESOURCE');
-  assert.equal(call('resource', 'git', 'references/rebase/guide.md').status, 0);
+  assert.equal(call('resource', 'git', 'git/references/rebase.md').body.error.code, 'RESOURCE');
+  for (const [id, previous, current] of [
+    ['git', 'references/rebase/guide.md', 'references/rebase.md'],
+    ['code', 'references/cpp/references/style.md', 'references/cpp/style.md'],
+    ['mr', 'references/review/references/script-usage.md', 'references/review/script-usage.md'],
+  ]) {
+    const resource = call('resource', id, current);
+    assert.equal(resource.status, 0);
+    assert.deepEqual(call('resource', id, previous).body.data, resource.body.data);
+  }
+  assert.equal(call('resource', 'git', 'references/unknown/guide.md').body.error.code, 'RESOURCE');
+  assert.equal(call('resource', 'code', 'references/cpp/references/../style.md').body.error.code, 'PATH');
   assert.equal(call('resource', 'git', 'references/rebase/scripts/branch').body.error.code, 'RESOURCE');
   assert.equal(call('resource', 'git', 'scripts/branch').status, 0);
 });

@@ -73,10 +73,10 @@ test('first use is non-mutating; explicit init enables exactly 10 complete skill
     assert(resources.includes('SKILL.md'));
     for (const resource of resources) assert.equal(s.invoke(['resource',tool.id,resource,'--json']).status, 0, resource);
   }
-  const manual = s.invoke(['resource','mr','references/description/guide.md','--json']).data;
+  const manual = s.invoke(['resource','mr','references/description.md','--json']).data;
   assert(manual.content.includes('仅用于用户明确指定的 MR 描述任务'));
   assert(manual.content.includes('不继承旧原生命令的默认写入语义'));
-  const understanding = s.invoke(['resource','code','references/understanding/guide.md','--json']).data;
+  const understanding = s.invoke(['resource','code','references/understanding.md','--json']).data;
   assert(understanding.content.includes('仅在用户明确要求'));
   assert.equal(s.invoke(['skill','code-understanding-zh','--json']).output.error.code, 'NOT_FOUND');
 });
@@ -103,7 +103,7 @@ test('list and info default to readable text and keep JSON available', t => {
   const list = s.raw(['list']);
   assert.equal(list.status, 0);
   assert.match(list.stdout, /Tool\s+Status\s+Name/);
-  assert.match(list.stdout, /code\s+Not registered\s+Code Operations/);
+  assert.match(list.stdout, /code\s+Not registered\s+Code\b/);
   assert.doesNotMatch(list.stdout, /Reason:/);
   assert.match(list.stdout, /^[\x20-\x7e\n]*$/);
   const info = s.raw(['info','code']);
@@ -235,11 +235,11 @@ test('an existing installation must explicitly register and enable removed GitLa
   fs.writeFileSync(s.state, JSON.stringify(state));
   const before = fs.readFileSync(s.state, 'utf8');
   assert.equal(s.invoke(['info','gitlab']).data.registered, false);
-  assert.equal(s.invoke(['resource','gitlab','references/comment/guide.md','--json']).output.error.code, 'UNAVAILABLE');
+  assert.equal(s.invoke(['resource','gitlab','references/comment.md','--json']).output.error.code, 'UNAVAILABLE');
   assert.equal(fs.readFileSync(s.state, 'utf8'), before);
   assert.equal(s.invoke(['add','builtin:gitlab']).status, 0);
   assert.equal(s.invoke(['enable','gitlab']).status, 0);
-  assert.equal(s.invoke(['resource','gitlab','references/comment/guide.md','--json']).status, 0);
+  assert.equal(s.invoke(['resource','gitlab','references/comment.md','--json']).status, 0);
   assert.equal(s.invoke(['run','gitlab','publish','--dry-run']).output.error.code, 'ACTION');
 });
 

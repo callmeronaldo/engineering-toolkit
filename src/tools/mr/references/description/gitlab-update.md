@@ -1,6 +1,6 @@
 # GitLab description 写入契约
 
-仅在主流程的版本、目标和证据门通过，且用户明确批准目标及完整描述后执行。`toolkit resource mr references/description/guide.md` 只是读取指引，不授予写权限；只读查询 Skill 也不授权更新。用户要求仅草稿时不得执行 PUT。
+仅在主流程的版本、目标和证据门通过，且用户明确批准目标及完整描述后执行。`toolkit resource mr references/description.md` 只是读取指引，不授予写权限；只读查询 Skill 也不授权更新。用户要求仅草稿时不得执行 PUT。
 
 ## 连接与目标
 

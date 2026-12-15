@@ -28,6 +28,8 @@ my-tool/
 
 0.3.0 不再接受 `aliases` 字段（包括空数组），旧外部 manifest 必须删除该字段，并将 `requires` 改为精确 ID；更新后重新审阅源码摘要。Skill 的 frontmatter `name` 和目录名应与模块 ID 一致，不产生另一套调用名称。内置模块统一使用 `src/tools/<id>/SKILL.md`，manifest 的 `skill` 为 `SKILL.md`；外部工具仍可像示例那样在以 ID 命名的根目录直接放置 `SKILL.md`。
 
+内置工作流的指引与入口同名，放在 `references/<entry>.md`。专项资料放在 `references/<entry>/` 下，如 `references/cpp/style.md`。入口名不重复模块名，语义明确时可用单词，如 `git commit`。
+
 子入口可通过 `toolkit skill <id> <entry>` 读取：返回父 Skill 和选中资源，不自动执行动作。Pi 菜单列出可用模块及声明的子入口。每次选择重新检查父模块和当前声明，状态与信任继承父模块；任务授权依用户请求及入口指引判断。新增或改名后需要 `/reload`；也可用 `toolkit list --skills --json` 枚举子入口。
 
 工具至少需要一份可读取资源或一个声明动作，不登记没有入口的空占位。只读声明是事实描述，不是安全隔离。新增目录必须来自操作者信任的来源。

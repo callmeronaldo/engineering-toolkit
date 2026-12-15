@@ -9,7 +9,7 @@ import { projectRoot } from '../../cli/main.mjs';
 const read = relative => fs.readFileSync(path.join(projectRoot, relative), 'utf8');
 
 test('timesheet starts collection without requiring targets and preserves authorization boundaries', () => {
-  const guide = read('src/tools/personal-work/references/timesheet/guide.md');
+  const guide = read('src/tools/personal-work/references/timesheet.md');
   const entry = read('src/skills/engineering-toolkit/SKILL.md');
   const action = JSON.parse(read('src/tools/personal-work/tool.json')).actions['pi-activity'];
   assert.match(guide, /先收集证据和已登记工时/);

@@ -6,7 +6,7 @@
 
 ## 触发与授权
 
-- 仅用于用户明确指定的 MR 描述任务。`toolkit resource mr references/description/guide.md` 仅获取指引，不视为手动调用或写入授权。
+- 仅用于用户明确指定的 MR 描述任务。`toolkit resource mr references/description.md` 仅获取指引，不视为手动调用或写入授权。
 - 先核对版本与目标并生成草稿；展示前去掉末尾的换行符（仅 LF），避免 GitLab 保存时裁去。用户明确批准目标及完整描述后才写入，不在批准后改正文。已有描述表示更新，不在末尾机械追加。CLI 聚合版不继承旧原生命令的默认写入语义。
 - 用户明确要求“仅生成草稿”“先预览”或“暂不更新”时，不执行写入。
 - 不创建 MR，不修改标题、标签、审查意见、讨论状态或批准状态；不提交、推送、切换、合并、变基或重置分支。
@@ -56,7 +56,7 @@ toolkit run mr compare-refs --input compare.json --cwd <仓库>
 
 ## 3. 定位 MR 并固定证据
 
-查询阶段使用 `toolkit resource gitlab references/query/guide.md`，遵守其中的 host、认证、分页与脱敏要求；查询流程仅承担只读查询，写入由本文第 6 步单独约束。
+查询阶段使用 `toolkit resource gitlab references/query.md`，遵守其中的 host、认证、分页与脱敏要求；查询流程仅承担只读查询，写入由本文第 6 步单独约束。
 
 1. 用户给定 MR IID 时读取并核对该 MR；否则按明确的项目和源分支查找 opened MR。多个匹配时让用户选择，无匹配时停止，不创建 MR。
 2. 如涉及 fork，核对 MR 的 `source_project_id` 与 `source_branch` 是否对应所选远端；不能用目标项目的同名分支代替。
@@ -72,11 +72,11 @@ toolkit run mr compare-refs --input compare.json --cwd <仓库>
 
 以所选提交的实际 diff、关键函数/调用方、相关类型和测试为主；工单、提交信息、评论和原描述作为辅助，不能代替代码核实。
 
-- **功能新增**：读取 [assets/templates/feature.md](assets/templates/feature.md)。关键模块必须补充 Mermaid 流程图，说明业务主流程与状态流转。
-- **问题修复**：读取 [assets/templates/bugfix.md](assets/templates/bugfix.md)。形成“触发条件 → 根因 → 修复 → 验证”的因果链。
+- **功能新增**：读取 [功能模板](description/assets/templates/feature.md)。关键模块必须补充 Mermaid 流程图，说明业务主流程与状态流转。
+- **问题修复**：读取 [修复模板](description/assets/templates/bugfix.md)。形成“触发条件 → 根因 → 修复 → 验证”的因果链。
 - 混合修改按主要业务目的选择，保留另一类型必要信息；纯重构、文档或依赖更新不硬套成缺陷修复，类型不明确时询问。
 
-处理 C/C++ 前读取 `toolkit resource code references/cpp/references/shell-tools.md`、`toolkit resource code references/cpp/references/style.md` 及项目适用的 `docs/rules/`；涉及公共层契约时参考 目标项目规范及已启用的适配资料。用 `git grep` 检索。工作区或本地 HEAD 与所选版本不同时，用 `git show <sha>:<path>` 等读取固定快照，不能把工作区内容混入描述。
+处理 C/C++ 前读取 `toolkit resource code references/cpp/shell-tools.md`、`toolkit resource code references/cpp/style.md` 及项目适用的 `docs/rules/`；涉及公共层契约时参考 目标项目规范及已启用的适配资料。用 `git grep` 检索。工作区或本地 HEAD 与所选版本不同时，用 `git show <sha>:<path>` 等读取固定快照，不能把工作区内容混入描述。
 
 ### 关键流程图
 
@@ -107,7 +107,7 @@ toolkit run mr compare-refs --input compare.json --cwd <仓库>
 
 ## 6. 写入并核验
 
-执行前读取 [references/gitlab-update.md](references/gitlab-update.md)。
+执行前读取 [GitLab 更新指引](description/gitlab-update.md)。
 
 1. 若只要求草稿，展示描述后结束，不发送写请求。
 2. 写入前重新读取本地 HEAD、真实远端 SHA 和 MR；核对项目/分支、MR 状态、目标基线以及原描述是否变化。任何证据快照变化都停止写入并重新核对，不能沿用先前授权的版本选择覆盖新变化。

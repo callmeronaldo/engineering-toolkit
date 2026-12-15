@@ -18,7 +18,7 @@
 
 不主动扩展为逐行讲解、接口手册、测试文档、重构方案或质量评分。全面缺陷排查、安全审计和性能审计也不属于默认范围。
 
-正式审查变更使用 `toolkit skill code review`。需要 C/C++ 检索指引时，读取 `toolkit resource code references/cpp/references/shell-tools.md`。
+正式审查变更使用 `toolkit skill code review`。需要 C/C++ 检索指引时，读取 `toolkit resource code references/cpp/shell-tools.md`。
 
 ## 2. 范围识别与实现单元划分
 

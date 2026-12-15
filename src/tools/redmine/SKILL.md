@@ -9,8 +9,8 @@ description: 创建 Redmine Task 任务单和 Bug 缺陷单、分析工单、处
 
 | 用户目标 | 指引 | 默认交付 |
 | --- | --- | --- |
-| 创建 Task 任务单 | `toolkit resource redmine references/create-task.md` | 目标、工作范围与验收条件 |
-| 创建 Bug 缺陷单 | `toolkit resource redmine references/create-bug.md` | 触发条件、实际与预期结果、证据 |
+| 创建任务单 | `toolkit resource redmine references/create-task.md` | 目标、工作范围与验收条件 |
+| 创建缺陷单 | `toolkit resource redmine references/create-bug.md` | 触发条件、实际与预期结果、证据 |
 | 编写 Wiki 测试方案 | `toolkit resource redmine references/create-plan.md` | 测试范围和场景，不执行测试、不更新 Wiki |
 | 分析问题、查看最新反馈或关联工单 | `toolkit resource redmine references/analyze-issue.md` | 结论、证据和待核实项 |
 | 起草、润色或修订工单回复 | `toolkit resource redmine references/draft-reply.md` | 中文 Textile 草稿，不发布 |

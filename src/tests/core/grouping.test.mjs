@@ -87,7 +87,7 @@ test('CLI migrates every group disabled; explicit enablement checks dependencies
   assert.equal(f.call('enable', 'mr').body.error.code, 'DEPENDENCY');
   assert.equal(f.call('enable', 'gitlab').status, 0);
   assert.equal(f.call('enable', 'mr').status, 0);
-  assert.equal(f.call('resource', 'mr', 'references/description/guide.md').status, 0);
+  assert.equal(f.call('resource', 'mr', 'references/description.md').status, 0);
   assert.equal(f.call('run', 'mr', 'publish', '--dry-run').body.error.code, 'INPUT');
 });
 

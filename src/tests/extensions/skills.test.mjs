@@ -228,7 +228,7 @@ test('colliding module and child names remain distinct, and external changes fai
   const child = 'toolkit-code-review-a168e10e75da'; // Existing shortcut when code-review owns the unsuffixed name.
   assert(paths.some(file => path.basename(path.dirname(file)) === child));
   const selected = await f.handlers.get('input')({ source: 'interactive', text: `/skill:${child} task` }, f.ctx);
-  assert(selected.text.includes('references/review/guide.md'));
+  assert(selected.text.includes('references/review.md'));
   const external = await f.handlers.get('input')({ source: 'interactive', text: '/skill:toolkit-code-review task' }, f.ctx);
   assert(external.text.includes('# External code review fixture'));
   fs.appendFileSync(path.join(folder, 'SKILL.md'), 'Changed without review\n');
@@ -357,7 +357,7 @@ export default function(pi) {
       const skill = parseSkillBlock(text ?? '');
       received = skill?.name === 'toolkit-mr-comments'
         && skill.content.includes('分析评论已包含必要的代码阅读')
-        && skill.content.includes('references/comments/guide.md')
+        && skill.content.includes('references/comments.md')
         && skill.content.includes('在已明确授权的范围内直接处理任务')
         && skill.userMessage === '处理当前分支 MR 评论，先只读收集并初步判断 capture-sentinel';
       const stream = createAssistantMessageEventStream();
@@ -416,7 +416,7 @@ export default function(pi) {
     assert(proxies.some(command => command.name === `skill:toolkit-redmine-${entry}`));
   }
   assert(proxies.some(command => command.name === 'skill:toolkit-mr'));
-  assert(proxies.some(command => command.name === 'skill:toolkit-mr-comments' && command.description.includes('MR Comments')));
+  assert(proxies.some(command => command.name === 'skill:toolkit-mr-comments' && command.description.includes('Analyze Comments')));
   assert(proxies.every(command => command.source === 'skill'));
   let settleTimer;
   const settled = new Promise((resolve, reject) => {

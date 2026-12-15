@@ -1,12 +1,12 @@
 {
   "version": 1,
   "id": "redmine",
-  "title": "Redmine Issues, Wiki and Time Tracking",
+  "title": "Redmine",
   "description": "Create Task and Bug issues, analyze feedback, draft replies and plan tests. Writes require approval.",
   "skill": "SKILL.md",
   "entries": {
-    "create-task": {"title": "创建 Task 任务单", "resource": "references/create-task.md"},
-    "create-bug": {"title": "创建 Bug 缺陷单", "resource": "references/create-bug.md"},
+    "create-task": {"title": "创建任务单", "resource": "references/create-task.md"},
+    "create-bug": {"title": "创建缺陷单", "resource": "references/create-bug.md"},
     "create-plan": {"title": "编写 Wiki 测试方案", "resource": "references/create-plan.md"},
     "analyze-issue": {"title": "分析工单与最新反馈", "resource": "references/analyze-issue.md"},
     "draft-reply": {"title": "起草和修订工单回复", "resource": "references/draft-reply.md"}

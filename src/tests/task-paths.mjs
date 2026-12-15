@@ -89,7 +89,7 @@ esac\n`, { mode: 0o700 });
   async function guide(id, entry) {
     if (!baseline) return measure('skill', id, entry);
     await measure('skill', id);
-    return measure('resource', id, `references/${entry}/guide.md`);
+    return measure('resource', id, `references/${entry}.md`);
   }
   await guide('git', 'commit');
   await contract('git', 'status');
@@ -104,7 +104,7 @@ esac\n`, { mode: 0o700 });
 
   await guide('mr', 'review');
   await measure('skill', 'gitlab', 'query');
-  if (baseline) await measure('resource', 'mr', 'references/review/references/script-usage.md');
+  if (baseline) await measure('resource', 'mr', 'references/review/script-usage.md');
   await contract('gitlab', 'mr-collect', 'mr-snapshot');
   const review = await run('gitlab', 'mr-collect', { url });
   assert(review.ok && review.data.complete);

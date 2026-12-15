@@ -1,35 +1,35 @@
 {
   "version": 1,
   "id": "code",
-  "title": "Code Operations",
+  "title": "Code",
   "description": "Apply portable C/C++ guidance, locate compilation databases, review changes and understand code on request.",
   "skill": "SKILL.md",
   "entries": {
     "cpp": {
       "title": "C/C++ Coding",
-      "resource": "references/cpp/guide.md"
+      "resource": "references/cpp.md"
     },
     "review": {
-      "title": "Code Review",
-      "resource": "references/review/guide.md"
+      "title": "Review",
+      "resource": "references/review.md"
     },
     "understanding": {
-      "title": "Code Understanding",
-      "resource": "references/understanding/guide.md"
+      "title": "Understand Code",
+      "resource": "references/understanding.md"
     }
   },
   "resources": [
     "SKILL.md",
-    "references/cpp/guide.md",
-    "references/cpp/references/style.md",
-    "references/cpp/references/shell-tools.md",
-    "references/cpp/references/static-check.md",
+    "references/cpp.md",
+    "references/cpp/style.md",
+    "references/cpp/shell-tools.md",
+    "references/cpp/static-check.md",
     "references/cpp/evals/evals.json",
     "scripts/compile-db.py",
-    "references/review/guide.md",
-    "references/review/references/cpp.md",
+    "references/review.md",
+    "references/review/cpp.md",
     "references/review/evals/evals.json",
-    "references/understanding/guide.md"
+    "references/understanding.md"
   ],
   "requires": [],
   "manualOnly": false,

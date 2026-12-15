@@ -1,23 +1,23 @@
 {
   "version": 1,
   "id": "gitlab",
-  "title": "GitLab Operations",
+  "title": "GitLab",
   "description": "Query GitLab projects, merge requests, issues and pipelines, or draft comments and replies. Publishing requires explicit approval. Collect read-only MR snapshots and discussions.",
   "skill": "SKILL.md",
   "entries": {
     "query": {
-      "title": "GitLab Query",
-      "resource": "references/query/guide.md"
+      "title": "Query",
+      "resource": "references/query.md"
     },
     "comment": {
-      "title": "GitLab Comment",
-      "resource": "references/comment/guide.md"
+      "title": "Comment",
+      "resource": "references/comment.md"
     }
   },
   "resources": [
     "SKILL.md",
-    "references/query/guide.md",
-    "references/comment/guide.md",
+    "references/query.md",
+    "references/comment.md",
     "scripts/mr.py"
   ],
   "requires": [],

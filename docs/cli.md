@@ -18,7 +18,7 @@
 ./toolkit init --yes             # 仅首次；创建当前选定的状态
 ./toolkit skill mr --json
 ./toolkit resources code
-./toolkit resource code references/cpp/guide.md
+./toolkit resource code references/cpp.md
 ./toolkit info mr
 ```
 
@@ -74,13 +74,13 @@ pi --no-skills --no-extensions \
 - `list [--skills] [--json]`：默认以英文文本列出全部内置/已登记外部工具的 ID、名称、状态和注册表诊断；`--skills` 只列出有 Skill 的模块，不改变状态。无法从状态直接判断的不可用原因单独显示。`--json` 返回 `id`、`title`、`registered`、`enabled`、`available`、`reason` 和诊断；使用 `--skills` 时每个模块额外返回声明的 `entries`。原列表中的描述、来源、路径、摘要、资源及动作等详情应通过 `info ID --json` 获取。
 - `info ID [--json]`：默认以英文文本展示工具描述、子入口、动作参数、副作用、依赖、资源、来源和当前摘要；`--json` 返回完整结构化详情。未登记或禁用时仍可查看元数据。
 - `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine read.issue` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码。
-- `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`。若已加载父模块，只补读 `toolkit resource git references/commit/guide.md`；正文已附时不重复取。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
+- `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`。若已加载父模块，只补读 `toolkit resource git references/commit.md`；正文已附时不重复取。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
 - `resources ID`：列出显式声明的资源。
-- `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。
+- `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。内置模块改名前的 `references/<entry>/guide.md` 和 `references/<entry>/references/<file>.md` 仍可通过此命令读取。资源列表和 JSON 的 `path` 只返回新路径。
 
 `list`、`info`、`skill`、`resource` 默认输出文本，其他命令及 CLI 错误仍输出 JSON。机器调用 `list` 或 `info` 须显式加 `--json`；原先不带该选项的 JSON 消费者需要调整。英文文本界面不翻译外部工具提供的元数据或文件路径。二进制资源仅允许 `--json`，采用 base64。模块只接受 `list` 中的精确 `id`；不接受旧 ID、快捷别名或自动 `toolkit-` 前缀。内置 Skill 的目录名和 frontmatter `name` 均等于 ID，`info --json` 的 `data.skill` 是资源路径 `SKILL.md`，不是裸 ID。
 
-判断型模块由当前 Agent 按指引处理，不伪造可执行动作；CLI 不自动启动模型、子 Agent、构建、部署或测试。`code` 按需提供 C/C++ 编码、正式审查、代码理解及代码库知识资料；代码理解仅在用户明确要求时使用。通过 `toolkit skill code` 选择内部资料，例如 `references/cpp/references/style.md`、`references/cpp/references/shell-tools.md`、`references/cpp/references/static-check.md`。winlog、编译器、Shell 程序和个人 clang-tidy 插件/配置仍由调用环境提供。
+判断型模块由当前 Agent 按指引处理，不伪造可执行动作；CLI 不自动启动模型、子 Agent、构建、部署或测试。`code` 按需提供 C/C++ 编码、正式审查、代码理解及代码库知识资料；代码理解仅在用户明确要求时使用。通过 `toolkit skill code` 选择内部资料，例如 `references/cpp/style.md`、`references/cpp/shell-tools.md`、`references/cpp/static-check.md`。winlog、编译器、Shell 程序和个人 clang-tidy 插件/配置仍由调用环境提供。
 
 ### 声明动作
 
@@ -207,7 +207,7 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 - disable 保留登记；remove 只移除登记，不删除外部源码、包文件或业务产物。
 - 内置模块移除后不会因升级自动恢复；用 `add builtin:<id>` 显式恢复。升级新增模块也需显式 add/enable。
 - 存在已启用的必需依赖方时拒绝禁用/移除；先处理依赖方，不静默级联。`mr` 依赖 `gitlab`，须先启用 `gitlab`，禁用或移除它前须先禁用 `mr`。
-- `git` 的 `rebase-start`、`rebase-finish`、`rebase-abort` 改写本地仓库并需要单独预览确认；`rebase-status` 只读取当前工作树状态。启动必须提供已批准的 `expectedBranch` 和 `expectedBase` 完整 SHA；完成必须提供 `expectedOriginal`、`expectedBase`、`expectedSemantic`，详见 `toolkit resource git references/rebase/guide.md`。启动成功可能停在冲突；fetch 后基线变化会停止，但 fetch 的本地引用更新不会回滚。
+- `git` 的 `rebase-start`、`rebase-finish`、`rebase-abort` 改写本地仓库并需要单独预览确认；`rebase-status` 只读取当前工作树状态。启动必须提供已批准的 `expectedBranch` 和 `expectedBase` 完整 SHA；完成必须提供 `expectedOriginal`、`expectedBase`、`expectedSemantic`，详见 `toolkit resource git references/rebase.md`。启动成功可能停在冲突；fetch 后基线变化会停止，但 fetch 的本地引用更新不会回滚。
 - `redmine read` 的 `activity-log` 必须提供 `userId`、`startDate` 和 IANA `timezone`；可选 `endDate` 按该时区的本地自然日含首尾筛选。只查询当前指派且可见的工单，不能将空结果视为完整历史。
 - `redmine read` 的 `time-report` 按 `userId` 和 `startDate`、`endDate` 查询已登记工时（按 `spent_on` 含首尾）。它和活动查询都核对分页偏移、总数和重复 ID。分页不完整时不能推断期间总量。
 - `personal-work merged-stats` 以已核实的主线更新前后快照及事件时间为输入，核对主线第一父链与区间重叠；`sourceCoverage: not-verified` 表示动作未验证输入事件的真实性或完整性。

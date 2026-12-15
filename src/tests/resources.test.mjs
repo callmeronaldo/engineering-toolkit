@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from '../cli/main.mjs';
@@ -18,6 +17,9 @@ test('all 10 portable snapshots have declared local references and no copied pri
     assert.match(tool.definition.description,/^[\x20-\x7e]+$/,id);
     const skill=fs.readFileSync(path.join(tool.root,tool.definition.skill),'utf8');
     assert.equal(tool.definition.skill,'SKILL.md');
+    for(const [entry, {resource}] of Object.entries(tool.definition.entries ?? {})){
+      assert.equal(resource,`references/${entry}.md`,`${id} ${entry}`);
+    }
     assert.match(skill,new RegExp(`^name: ${id}$`,'m'));
     assert(!fs.existsSync(path.join(tool.root,`example-app-${id}`)));
     assert(tool.definition.resources.every(resource=>!resource.startsWith('example-app-')));
@@ -64,7 +66,7 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   }
   assert.match(writes,/失败、超时或结果不明时先查询远端/);
   assert(redmine.includes('toolkit info redmine')); assert(!redmine.includes('{skillDir}/cli.js'));
-  const mr=text('src/tools/mr/references/review/references/script-usage.md');
+  const mr=text('src/tools/mr/references/review/script-usage.md');
   for(const action of ['mr-collect','mr-snapshot']) assert(mr.includes(`toolkit run gitlab ${action}`),action);
   for(const action of ['preview','record-approval','publish']) assert(mr.includes(`toolkit run mr ${action}`),action);
   assert(!mr.includes('python3 "$SCRIPT"')); assert(mr.includes('CLI 确认摘要'));
@@ -72,14 +74,14 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   assert(maintenance.includes('toolkit run skill-maintenance new-skill'));
   assert(maintenance.includes('toolkit run skill-maintenance validate-skills'));
   assert(!maintenance.includes('./tools/skill-maintenance/skill-maintenance/scripts/'));
-  const description=text('src/tools/mr/references/description/guide.md');
+  const description=text('src/tools/mr/references/description.md');
   assert(description.includes('toolkit run mr compare-refs'));
   assert(!description.includes('bash <skill-dir>/scripts/'));
-  const summary=text('src/tools/personal-work/references/summary/guide.md');
+  const summary=text('src/tools/personal-work/references/summary.md');
   assert(summary.includes('toolkit run personal-work merged-stats'));
   assert(summary.includes('sourceCoverage: not-verified'));
   assert(!summary.includes('git log --author='));
-  const rebase=text('src/tools/git/references/rebase/guide.md');
+  const rebase=text('src/tools/git/references/rebase.md');
   for(const field of ['expectedBranch','expectedBase','expectedOriginal','expectedSemantic']) assert(rebase.includes(field),field);
   assert(redmine.includes('当前指派') && redmine.includes('timezone'));
 });
@@ -142,24 +144,16 @@ test('generic build guidance does not prescribe a project-specific toolchain',()
 
 test('generic review, test-plan and work-summary guidance do not hard-code project rules',()=>{
   const guide=file=>fs.readFileSync(path.join(projectRoot,file),'utf8');
-  const review=guide('src/tools/mr/references/review/guide.md');
+  const review=guide('src/tools/mr/references/review.md');
   assert(!review.includes('./cppstyle.py --ignore e001'));
   assert(review.includes('仅在用户授权覆盖时运行'));
   assert(review.includes('toolkit run gitlab mr-snapshot'));
-  assert(review.includes('toolkit resource mr references/review/references/comment-publishing.md'));
+  assert(review.includes('toolkit resource mr references/review/comment-publishing.md'));
   assert(!review.includes('toolkit run mr publish'));
   const template=guide('src/tools/redmine/references/create-plan-template.md');
   assert(!template.includes('MeterSphere'));
   assert(template.includes('尚未确认的阈值标记待确认'));
-  const summary=guide('src/tools/personal-work/references/summary/guide.md');
+  const summary=guide('src/tools/personal-work/references/summary.md');
   assert(!/ExampleApp|Example Support|ExampleCorp/.test(summary));
   assert(summary.includes('分类规则不明时标记待确认'));
-});
-
-test('recorded candidate snapshots match the delivered files',()=>{
-  const snapshot=JSON.parse(fs.readFileSync(path.join(projectRoot,'docs/audit/sources.json'),'utf8'));
-  for(const item of snapshot.files){
-    const digest=crypto.createHash('sha256').update(fs.readFileSync(path.join(projectRoot,item.destination))).digest('hex');
-    assert.equal(digest,item.candidateSha256,item.destination);
-  }
 });

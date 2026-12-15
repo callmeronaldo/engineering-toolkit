@@ -8,13 +8,13 @@ import { registry, findTool, loadTool } from '../../core/registry.mjs';
 import { migrateBuiltinNames } from '../../core/state.mjs';
 
 const catalog = [
-  ['cpp-check','code','Code Operations'],
+  ['cpp-check','code','Code'],
   ['dev-workflow','development','Development and Debugging'],
-  ['git-commit-message','git','Git Operations'],
-  ['gitlab-query','gitlab','GitLab Operations'],
-  ['mr-comments-review','mr','Merge Request Operations'],
+  ['git-commit-message','git','Git'],
+  ['gitlab-query','gitlab','GitLab'],
+  ['mr-comments-review','mr','Merge Requests'],
   ['plan-review','plan-review','Plan Review'],
-  ['redmine','redmine','Redmine Issues, Wiki and Time Tracking'],
+  ['redmine','redmine','Redmine'],
   ['personal-work','personal-work','Personal Work'],
   ['test-workflow','api-test','API Testing'],
   ['skill-maintainer','skill-maintenance','Skill Maintenance'],
@@ -63,8 +63,8 @@ test('10 modules have one exact CLI ID each; old names and automatic prefixes ar
     }
   }
   const skill=s.call(['skill','mr','--json']).body.data;
-  assert.equal(skill.id,'mr');assert.equal(skill.title,'Merge Request Operations');
-  assert.equal(s.call(['resource','code','references/cpp/guide.md','--json']).status,0);
+  assert.equal(skill.id,'mr');assert.equal(skill.title,'Merge Requests');
+  assert.equal(s.call(['resource','code','references/cpp.md','--json']).status,0);
   assert.equal(s.call(['run','git-commit-message','status','--dry-run']).body.error.code,'NOT_FOUND');
   assert.equal(s.call(['run','git','status','--dry-run']).status,0);
   assert.equal(s.call(['remove','development','--yes']).status,0);
@@ -206,6 +206,6 @@ test('a moved package migrates old state keys but accepts only current IDs relat
   assert.equal(s.call(['enable','code','--trust',info.digest],state,executable).status,0);
   const skill=s.call(['skill','code','--json'],state,executable).body.data;
   assert(skill.baseDir.startsWith(relocated+path.sep));assert.equal(skill.id,'code');
-  assert.equal(s.call(['resource','code','references/cpp/guide.md','--json'],state,executable).status,0);
+  assert.equal(s.call(['resource','code','references/cpp.md','--json'],state,executable).status,0);
   assert.equal(Object.keys(JSON.parse(fs.readFileSync(state)).tools).length,1);
 });
