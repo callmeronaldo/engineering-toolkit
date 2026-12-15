@@ -40,7 +40,7 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 共用状态选择规则�
 - 非只读动作必须先预览并核对精确确认摘要；摘要不替代用户授权。
 - `git` 提供双阶段变基和可审阅的冲突解决提交；启动和完成须提供已批准的完整提交 SHA，启动、完成和取消均会修改本地仓库，详见 `toolkit resource git references/rebase/guide.md`。若另行安装 Pi 的 `toolkit-rebase`，它是独立副本，不随 toolkit 更新。
 - `redmine` 提供创建 Task、创建 Bug、工单分析、回复起草和 Wiki 测试方案工作流。底层按 `read`、`create`、`update`、`delete` 和 JSON 的 `resource` 选择操作。写入须预览并取得批准。
-- `personal-work merged-stats` 统计已核实合入事件的主线前后差异；合入时间、事件归属和来源覆盖仍须另行核实。`redmine activity-list` 必须指定时区，结果仅覆盖当前指派且可见的工单。
+- `personal-work merged-stats` 统计已核实合入事件的主线前后差异；合入时间、事件归属和来源覆盖仍须另行核实。`redmine read` 的 `activity-log` 必须指定时区，结果仅覆盖当前指派且可见的工单。
 
 ## Pi MR 修复独立审核（可选）
 

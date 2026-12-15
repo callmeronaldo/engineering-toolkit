@@ -208,7 +208,7 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 - 内置模块移除后不会因升级自动恢复；用 `add builtin:<id>` 显式恢复。升级新增模块也需显式 add/enable。
 - 存在已启用的必需依赖方时拒绝禁用/移除；先处理依赖方，不静默级联。`mr` 依赖 `gitlab`，须先启用 `gitlab`，禁用或移除它前须先禁用 `mr`。
 - `git` 的 `rebase-start`、`rebase-finish`、`rebase-abort` 改写本地仓库并需要单独预览确认；`rebase-status` 只读取当前工作树状态。启动必须提供已批准的 `expectedBranch` 和 `expectedBase` 完整 SHA；完成必须提供 `expectedOriginal`、`expectedBase`、`expectedSemantic`，详见 `toolkit resource git references/rebase/guide.md`。启动成功可能停在冲突；fetch 后基线变化会停止，但 fetch 的本地引用更新不会回滚。
-- `redmine activity-list` 必须提供 `userId`、`startDate` 和 IANA `timezone`；可选 `endDate` 按该时区的本地自然日含首尾筛选。只查询当前指派且可见的工单，不能将空结果视为完整历史。
+- `redmine read` 的 `activity-log` 必须提供 `userId`、`startDate` 和 IANA `timezone`；可选 `endDate` 按该时区的本地自然日含首尾筛选。只查询当前指派且可见的工单，不能将空结果视为完整历史。
 - `redmine read` 的 `time-report` 按 `userId` 和 `startDate`、`endDate` 查询已登记工时（按 `spent_on` 含首尾）。它和活动查询都核对分页偏移、总数和重复 ID。分页不完整时不能推断期间总量。
 - `personal-work merged-stats` 以已核实的主线更新前后快照及事件时间为输入，核对主线第一父链与区间重叠；`sourceCoverage: not-verified` 表示动作未验证输入事件的真实性或完整性。
 - 注册表 ID 冲突只阻断冲突模块及其依赖方；Pi 仍提示诊断并展示其他可用入口。状态文件损坏时整体停止，不回退为全部启用。损坏外部模块仍可按已登记 ID 移除。

@@ -114,11 +114,15 @@
     },
     {
       "destination": "src/tools/personal-work/references/summary/guide.md",
-      "candidateSha256": "735a1b88ed76c12b59e639f66048a2bb15f7f014ab69f6ad55a6f33ff88dded6"
+      "candidateSha256": "517f10b6a4dfdcd28c0c7ba3a202453e357105f4bddfcaad0bd6a1e7260db1dd"
     },
     {
       "destination": "src/tools/personal-work/references/timesheet/guide.md",
-      "candidateSha256": "29723691ea74727950098ed4d25032730757fcca526317d119915781a676e102"
+      "candidateSha256": "fae10bc1cfa614f347a11b6f82dc8aa56462bed96bc88b8529c8f96974fc501a"
+    },
+    {
+      "destination": "src/tools/personal-work/references/timesheet/registration.md",
+      "candidateSha256": "c7e140d5f56a8213a34e041769b0c045b55d3697eb4695424f4645676b507c46"
     },
     {
       "destination": "src/tools/personal-work/scripts/pi-activity.py",
