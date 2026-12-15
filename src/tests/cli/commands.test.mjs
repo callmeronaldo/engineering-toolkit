@@ -949,6 +949,19 @@ test('Redmine issue creation options and custom fields follow project and tracke
   assert.deepEqual(options.data.custom_fields,fields.slice(0,4));
   assert.deepEqual(options.data.open_versions.map(v=>v.id),[105,103,102,104]);
   assert.equal(options.data.recommended_fixed_version_id,103);
+  const lookup=field=>invoke('read',{resource:'issue-fields',projectId:1,trackerId:2,field});
+  assert.deepEqual((await lookup('11')).data.custom_fields,[fields[0]]);
+  assert.deepEqual((await lookup(' 分支 ')).data.custom_fields,[fields[1]]);
+  assert.equal((await lookup('15')).ok,false); // Task only
+  assert.equal((await lookup('Other project')).ok,false);
+  const originalName=fields[3].name;
+  fields[3].name=' 分支名称补充 ';
+  assert.deepEqual((await lookup('分支名称')).data.custom_fields,[fields[1]]);
+  assert.deepEqual((await lookup('分支名称补充')).data.custom_fields,[fields[3]]);
+  const ambiguous=await lookup('分支');
+  assert.equal(ambiguous.ok,false);
+  assert.match(ambiguous.stderr,/12: 分支名称.*14: 分支名称补充/);
+  fields[3].name=originalName;
   const taskOptions=await invoke('issue-create-options',{projectId:1,trackerId:3});
   assert.deepEqual(taskOptions.data.custom_fields,[fields[4]]); assert.equal(taskOptions.data.recommended_fixed_version_id,null);
   assert.equal((await invoke('issue-create-options',{projectId:1,trackerId:999})).ok,false);
@@ -978,6 +991,10 @@ test('Redmine issue creation options and custom fields follow project and tracke
   const both={...input,description:'conflict'};
   assert.equal((await confirm(await preview(both),both)).ok,false);
   denyFields=true;
+  assert.equal((await lookup('11')).ok,false);
+  const scoped=await invoke('read',{resource:'versions',projectId:1});
+  assert.equal(scoped.ok,true);
+  assert.deepEqual(Object.values(scoped.data.versions),versions);
   assert.equal((await confirm(plan)).ok,false);
   assert.equal(writes.length,0);
   denyFields=false;

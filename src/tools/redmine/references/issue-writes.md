@@ -60,7 +60,11 @@ toolkit run redmine create --input issue.json --confirm <digest>
 toolkit run redmine read --input options.json
 ```
 
-只读查询返回 `data.custom_fields`（项目启用且适用该 tracker 的字段定义，含必填、默认值、可选值）和 `data.open_versions`。Bug 的 `data.recommended_fixed_version_id` 按名称以 `8.0:` 开头、状态 open、Due Date 最早的规则推荐，无日期排最后，无候选时为 null。选择实际匹配的版本，将明确的 ID 写入 `fixedVersionId`；创建时不重新自动选版本。查询需有 `/custom_fields.json` 权限，无权限或元数据不足时停止依赖该查询的创建步骤，不猜编号或绕过校验。
+核对全部必填项时不要筛选。只查某个字段时，在 `options.json` 中添加 `"field":"严重级别"` 或 `"field":"11"`。纯数字字符串按 ID 查。名称去除首尾空白后先精确匹配，否则接受唯一子串匹配。重名或多项命中时按候选 ID 区分。筛选只影响返回的字段列表，不缩小创建时的校验范围。
+
+只查项目版本时用 `{"resource":"versions","projectId":123}`。从 `data.versions` 中核对 `status` 为 `open` 的版本。此查询不依赖自定义字段权限，不能据此认定必填字段已核实。
+
+`issue-fields` 返回 `data.custom_fields`（项目启用且适用该 tracker 的字段定义，含必填、默认值、可选值）和 `data.open_versions`。Bug 的 `data.recommended_fixed_version_id` 按名称以 `8.0:` 开头、状态 open、Due Date 最早的规则推荐，无日期排最后，无候选时为 null。选择实际匹配的版本，将明确的 ID 写入 `fixedVersionId`；创建时不重新自动选版本。查询需有 `/custom_fields.json` 权限，无权限或元数据不足时停止依赖该查询的创建步骤，不猜编号或绕过校验。
 
 `customFieldsFile` 使用 Redmine API 的字段数组，ID 必须来自本次查询（以下仅为格式示例）：
 

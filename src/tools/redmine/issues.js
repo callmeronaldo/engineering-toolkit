@@ -189,6 +189,21 @@ async function handleIssueRelations(args) {
   return { issueId, parentId, childIds, relations };
 }
 
+function selectField(fields, query) {
+  if (query === undefined) return fields;
+  const key = query.trim();
+  if (!key) throw new Error("Expected a custom field name or ID.");
+  const numeric = /^\d+$/.test(key);
+  let matches = fields.filter(field => numeric ? String(field.id) === key : field.name.trim() === key);
+  if (!numeric && !matches.length) matches = fields.filter(field => field.name.includes(key));
+  if (!matches.length) throw new Error("No matching custom field for this project and tracker. Omit field to list available fields.");
+  if (matches.length > 1) {
+    const candidates = matches.map(field => `${field.id}: ${field.name.trim()}`);
+    throw new Error(`Ambiguous custom field. Specify an ID: ${candidates.join(", ")}`);
+  }
+  return matches;
+}
+
 async function handleIssueCreateOptions(args) {
   for (const key of ["project_id", "tracker_id"]) {
     if (!/^[1-9]\d*$/.test(args[key]) || !Number.isSafeInteger(Number(args[key]))) {
@@ -219,7 +234,7 @@ async function handleIssueCreateOptions(args) {
   return {
     project: { id: project.id, name: project.name, identifier: project.identifier },
     tracker,
-    custom_fields: customFields,
+    custom_fields: selectField(customFields, args.field),
     open_versions: openVersions,
     recommended_fixed_version_id: recommended?.id ?? null,
   };
@@ -248,7 +263,7 @@ function validateCustomFields(submitted, fields, partial = false) {
     }
     const choices = field.possible_values?.map(item => String(item.value)) || [];
     if (choices.length && [value].flat().some(item => item !== "" && !choices.includes(item))) {
-      throw new Error(`Custom field ${id} (${field.name}) has an invalid value; query issue-create-options for allowed values.`);
+      throw new Error(`Custom field ${id} (${field.name}) has an invalid value; use read.issue-fields with field "${id}" for allowed values.`);
     }
     values.set(id, value);
   }

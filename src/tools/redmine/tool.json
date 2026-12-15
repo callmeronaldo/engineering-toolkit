@@ -97,7 +97,8 @@
           "args": ["issue-create-options", "--no-cache"],
           "parameters": {
             "projectId": {"type": "integer", "required": true, "flag": "--project-id", "min": 1},
-            "trackerId": {"type": "integer", "required": true, "flag": "--tracker-id", "min": 1}
+            "trackerId": {"type": "integer", "required": true, "flag": "--tracker-id", "min": 1},
+            "field": {"type": "string", "required": false, "flag": "--field"}
           },
           "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
@@ -158,7 +159,11 @@
           },
           "output": "text"
         },
-        "versions": {"legacy": "version-list", "args": ["version-list", "--no-cache"], "parameters": {}},
+        "versions": {
+          "legacy": "version-list",
+          "args": ["version-list", "--no-cache"],
+          "parameters": {"projectId": {"type": "integer", "required": false, "flag": "--project-id", "min": 1}}
+        },
         "version-search": {
           "legacy": "version-search",
           "args": ["version-search", "--no-cache"],

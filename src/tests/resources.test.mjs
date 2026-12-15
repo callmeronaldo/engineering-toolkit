@@ -60,6 +60,10 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   for (const path of ['references/textile.md','references/create-plan-template.md']) assert(definition.resources.includes(path),path);
   assert.match(redmine,/toolkit resource redmine references\/issue-writes\.md/);
   assert.doesNotMatch(redmine,/toolkit run redmine issue-create --input/);
+  const bug=text('src/tools/redmine/references/create-bug.md');
+  assert.deepEqual(bug.match(/^h2\. .+$/gm),['h2. 一、Bug 现象','h2. 二、Bug 重现步骤','h2. 三、日志','h2. 四、测试环境']);
+  assert.match(bug,/同一失败构建/);
+  assert.match(bug,/预览并取得批准/);
   const writes=text('src/tools/redmine/references/issue-writes.md');
   for(const name of ['create','update','delete']) {
     assert(writes.includes(`toolkit run redmine ${name} --input`));

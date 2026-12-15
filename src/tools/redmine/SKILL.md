@@ -1,6 +1,6 @@
 ---
 name: redmine
-description: 创建 Redmine Task 任务单和 Bug 缺陷单、分析工单、处理反馈、起草回复、编写 Wiki 测试方案，以及查询和管理工单、用户、附件与工时。默认只读或起草，写入须核实目标和授权。
+description: 创建 Redmine 任务单、根据现场反馈或巡检失败提 Bug、查询缺陷必填字段和版本、分析工单、处理反馈、起草回复、编写 Wiki 测试方案，以及查询和管理工单、用户、附件与工时。默认只读或起草，写入须核实目标和授权。
 ---
 
 # Redmine 工单与工时管理
@@ -10,7 +10,7 @@ description: 创建 Redmine Task 任务单和 Bug 缺陷单、分析工单、处
 | 用户目标 | 指引 | 默认交付 |
 | --- | --- | --- |
 | 创建任务单 | `toolkit resource redmine references/create-task.md` | 目标、工作范围与验收条件 |
-| 创建缺陷单 | `toolkit resource redmine references/create-bug.md` | 触发条件、实际与预期结果、证据 |
+| 提 Bug、报缺陷、将巡检或构建失败整理成工单 | `toolkit resource redmine references/create-bug.md` | 标题和 Textile 草稿：现象、步骤、日志、环境 |
 | 编写 Wiki 测试方案 | `toolkit resource redmine references/create-plan.md` | 测试范围和场景，不执行测试、不更新 Wiki |
 | 分析问题、查看最新反馈或关联工单 | `toolkit resource redmine references/analyze-issue.md` | 结论、证据和待核实项 |
 | 起草、润色或修订工单回复 | `toolkit resource redmine references/draft-reply.md` | 中文 Textile 草稿，不发布 |
@@ -39,7 +39,7 @@ toolkit run redmine read --input query.json --cwd <工作目录>
 
 ## 选择查询范围
 
-- **单张工单**：`issue` 含描述、历史和附件标记 `is_image`、`ai_readable_image`。`issue-replies` 只取非私密回复，`issue-relations` 核对关联方向。查可填字段和版本用 `issue-fields`。
+- **单张工单**：`issue` 含描述、历史和附件标记 `is_image`、`ai_readable_image`。`issue-replies` 只取非私密回复，`issue-relations` 核对关联方向。查项目和跟踪类型的可填字段用 `issue-fields`，可用 `field` 定位单个字段。只查项目版本用 `versions` 并指定 `projectId`。
 - **跨工单回复**：`author-replies` 按 `updated_by` 查可见工单，包括已转派工单。按作者和本地日期复核，`records[].notes` 保留全文，排除私密、空白及纯字段变更。仅在明确授权的用户和时段内采集，不将原文写入共享日志。
 - **活动与工时**：`activity-summary` 和 `activity-log` 仅扫描当前指派给该用户且可见的工单。评论可能截断，不能据此认定没有历史回复。`time-report` 按 `spent_on` 汇总可见记录，`time-entries` 仅返回单页文本。
 
