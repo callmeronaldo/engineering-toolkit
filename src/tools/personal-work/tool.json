@@ -2,7 +2,7 @@
   "version": 1,
   "id": "personal-work",
   "title": "Personal Work",
-  "description": "Collect and review personal work evidence for timesheets and monthly or quarterly summaries. Personal data sources and periods remain limited to the user's request; timesheet entries require approval.",
+  "description": "Collect and review personal work evidence for timesheets and monthly or quarterly summaries, and explicit full-history archives. Personal data sources and periods remain limited to the user's request; timesheet entries require approval.",
   "skill": "SKILL.md",
   "entries": {
     "timesheet": {
@@ -12,6 +12,10 @@
     "summary": {
       "title": "Work Summary",
       "resource": "references/summary/guide.md"
+    },
+    "history": {
+      "title": "Full History Collection",
+      "resource": "references/history/guide.md"
     }
   },
   "resources": [
@@ -20,7 +24,8 @@
     "references/timesheet/registration.md",
     "references/summary/guide.md",
     "scripts/pi-activity.py",
-    "scripts/merged-stats.mjs"
+    "scripts/merged-stats.mjs",
+    "references/history/guide.md"
   ],
   "requires": [],
   "manualOnly": false,
@@ -59,7 +64,11 @@
             "flat"
           ]
         },
-        "evidence": { "type": "boolean", "required": false, "flag": "--evidence" },
+        "evidence": {
+          "type": "boolean",
+          "required": false,
+          "flag": "--evidence"
+        },
         "maxText": {
           "type": "integer",
           "required": false,
@@ -115,7 +124,11 @@
           "required": true,
           "flag": "--mainline-ref"
         },
-        "evidence": { "type": "boolean", "required": false, "flag": "--evidence" },
+        "evidence": {
+          "type": "boolean",
+          "required": false,
+          "flag": "--evidence"
+        },
         "mainlineSha": {
           "type": "string",
           "required": true,
@@ -132,6 +145,93 @@
       ],
       "environment": [],
       "timeoutMs": 120000
+    },
+    "pi-history-export": {
+      "description": "Export all authorized Pi session entries and branches to a private archive",
+      "program": "node",
+      "script": "scripts/history-export.mjs",
+      "args": [
+        "pi"
+      ],
+      "parameters": {
+        "config": {
+          "type": "string",
+          "required": true,
+          "flag": "--config",
+          "file": true
+        },
+        "output": {
+          "type": "string",
+          "required": true,
+          "flag": "--output"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 3600000,
+      "exitCodes": {
+        "0": "complete"
+      }
+    },
+    "dingtalk-history-export": {
+      "description": "Import authorized DingTalk JSON or JSONL exports into a private archive",
+      "program": "node",
+      "script": "scripts/history-export.mjs",
+      "args": [
+        "dingtalk"
+      ],
+      "parameters": {
+        "config": {
+          "type": "string",
+          "required": true,
+          "flag": "--config",
+          "file": true
+        },
+        "output": {
+          "type": "string",
+          "required": true,
+          "flag": "--output"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 3600000,
+      "exitCodes": {
+        "0": "complete"
+      }
+    },
+    "history-index": {
+      "description": "Validate and combine history archives by stable activity ID and revision without semantic filtering",
+      "program": "node",
+      "script": "scripts/history-export.mjs",
+      "args": [
+        "index"
+      ],
+      "parameters": {
+        "config": {
+          "type": "string",
+          "required": true,
+          "flag": "--config",
+          "file": true
+        },
+        "output": {
+          "type": "string",
+          "required": true,
+          "flag": "--output"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 3600000,
+      "exitCodes": {
+        "0": "complete"
+      }
     }
   }
 }

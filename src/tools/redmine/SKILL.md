@@ -21,7 +21,7 @@ toolkit run redmine issue-get --input issue.json --cwd <工作目录>
 | 范围 | 动作 |
 | --- | --- |
 | 项目与版本 | `project-list`、`project-get`、`version-list`、`version-search` |
-| 问题与活动 | `issue-status-list`、`issue-status-search`、`tracker-list`、`issue-search`、`issue-get`、`issue-list`、`issue-create-options`、`issue-create`、`issue-update`、`issue-reply`、`activity-list`、`activity-period` |
+| 问题与活动 | `issue-status-list`、`issue-status-search`、`tracker-list`、`issue-search`、`issue-get`、`issue-list`、`issue-create-options`、`issue-create`、`issue-update`、`issue-reply`、`activity-list`、`activity-period`、`history-export` |
 | Wiki | `wiki-search`、`wiki-get`、`wiki-list` |
 | 附件与图片 | `attachment-download`、`issue-images` |
 | 工时 | `time-entry-period`、`time-entry-list`、`time-entry-activity-list`、`time-entry-create` |
@@ -34,6 +34,8 @@ toolkit run redmine issue-get --input issue.json --cwd <工作目录>
 文本查询 `activity-list` 的输入包括 `userId`、`startDate`（YYYY-MM-DD）和 `timezone`（IANA 时区，如 `Asia/Shanghai`）。统计指定期间时一并提供 `endDate`（YYYY-MM-DD）。按该时区的本地日期过滤活动，含首尾两天；省略结束日期时不限制上界。显示本地时间，方括号保留原始带时区时间。它只扫描当前指派给该用户且凭据可见的工单，不能据空结果推断没有历史活动；结果中明确提示这一限制。评论正文可能截断，需要时通过 `issue-get` 核对。
 
 `issue-get` 输出附件列表，并标记 `is_image` 和 `ai_readable_image`。附件与图片下载需显式提供输出路径，使用 `read` 读取图片，不要将其编码为 base64 输出到 stdout。
+
+长期历史采集使用 `history-export`，明确授权项目、身份与输出文件后执行；无日期限制，包含历史转派。通过 `toolkit info redmine history-export` 查看参数，按 local-write 预览确认契约执行；不要把当前指派活动当作完整历史。
 
 ## Textile 回复与测试方案
 

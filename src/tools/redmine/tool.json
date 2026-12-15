@@ -637,19 +637,43 @@
     "activity-period": {
       "description": "Collect journal evidence by inclusive local date for visible issues currently assigned to one user; not a complete history",
       "program": "node",
-      "args": ["activity-period", "--no-cache"],
+      "args": [
+        "activity-period",
+        "--no-cache"
+      ],
       "parameters": {
-        "userId": { "type": "integer", "required": true, "flag": "--user-id", "min": 1 },
-        "startDate": { "type": "string", "required": true, "flag": "--start-date" },
-        "endDate": { "type": "string", "required": true, "flag": "--end-date" },
-        "timezone": { "type": "string", "required": true, "flag": "--timezone" }
+        "userId": {
+          "type": "integer",
+          "required": true,
+          "flag": "--user-id",
+          "min": 1
+        },
+        "startDate": {
+          "type": "string",
+          "required": true,
+          "flag": "--start-date"
+        },
+        "endDate": {
+          "type": "string",
+          "required": true,
+          "flag": "--end-date"
+        },
+        "timezone": {
+          "type": "string",
+          "required": true,
+          "flag": "--timezone"
+        }
       },
       "effect": "read",
       "output": "json",
       "commands": [],
-      "environment": ["REDMINE_BASE_URL"],
+      "environment": [
+        "REDMINE_BASE_URL"
+      ],
       "timeoutMs": 120000,
-      "exitCodes": { "0": "success" },
+      "exitCodes": {
+        "0": "success"
+      },
       "script": "cli.js"
     },
     "activity-list": {
@@ -850,18 +874,38 @@
     "time-entry-period": {
       "description": "Collect visible time entries for one user across an inclusive spent_on date range; verify pagination and coverage",
       "program": "node",
-      "args": ["time-entry-period", "--no-cache"],
+      "args": [
+        "time-entry-period",
+        "--no-cache"
+      ],
       "parameters": {
-        "userId": { "type": "integer", "required": true, "flag": "--user-id", "min": 1 },
-        "startDate": { "type": "string", "required": true, "flag": "--start-date" },
-        "endDate": { "type": "string", "required": true, "flag": "--end-date" }
+        "userId": {
+          "type": "integer",
+          "required": true,
+          "flag": "--user-id",
+          "min": 1
+        },
+        "startDate": {
+          "type": "string",
+          "required": true,
+          "flag": "--start-date"
+        },
+        "endDate": {
+          "type": "string",
+          "required": true,
+          "flag": "--end-date"
+        }
       },
       "effect": "read",
       "output": "json",
       "commands": [],
-      "environment": ["REDMINE_BASE_URL"],
+      "environment": [
+        "REDMINE_BASE_URL"
+      ],
       "timeoutMs": 120000,
-      "exitCodes": { "0": "success" },
+      "exitCodes": {
+        "0": "success"
+      },
       "script": "cli.js"
     },
     "time-entry-list": {
@@ -872,8 +916,16 @@
         "--no-cache"
       ],
       "parameters": {
-        "startDate": { "type": "string", "required": false, "flag": "--start-date" },
-        "endDate": { "type": "string", "required": false, "flag": "--end-date" },
+        "startDate": {
+          "type": "string",
+          "required": false,
+          "flag": "--start-date"
+        },
+        "endDate": {
+          "type": "string",
+          "required": false,
+          "flag": "--end-date"
+        },
         "limit": {
           "type": "integer",
           "required": false,
@@ -1111,6 +1163,35 @@
         "0": "success"
       },
       "script": "cli.js"
+    },
+    "history-export": {
+      "description": "Export visible authorized project issues, historical assignments, journals and time entries without date filters",
+      "program": "node",
+      "script": "history-export.mjs",
+      "args": [],
+      "parameters": {
+        "config": {
+          "type": "string",
+          "required": true,
+          "flag": "--config",
+          "file": true
+        },
+        "output": {
+          "type": "string",
+          "required": true,
+          "flag": "--output"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [],
+      "environment": [
+        "REDMINE_BASE_URL"
+      ],
+      "timeoutMs": 3600000,
+      "exitCodes": {
+        "0": "complete"
+      }
     }
   }
 }

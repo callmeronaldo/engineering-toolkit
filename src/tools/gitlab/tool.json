@@ -56,7 +56,11 @@
         "collect"
       ],
       "parameters": {
-        "evidence": { "type": "boolean", "required": false, "flag": "--evidence" },
+        "evidence": {
+          "type": "boolean",
+          "required": false,
+          "flag": "--evidence"
+        },
         "url": {
           "type": "string",
           "required": true,
@@ -113,6 +117,35 @@
       "timeoutMs": 60000,
       "exitCodes": {
         "0": "success"
+      }
+    },
+    "history-export": {
+      "description": "Export authorized project MR, issue, discussion and commit history without date filters",
+      "program": "node",
+      "script": "history-export.mjs",
+      "args": [],
+      "parameters": {
+        "config": {
+          "type": "string",
+          "required": true,
+          "flag": "--config",
+          "file": true
+        },
+        "output": {
+          "type": "string",
+          "required": true,
+          "flag": "--output"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [
+        "glab"
+      ],
+      "environment": [],
+      "timeoutMs": 3600000,
+      "exitCodes": {
+        "0": "complete"
       }
     }
   }

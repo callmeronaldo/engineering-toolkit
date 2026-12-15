@@ -1,6 +1,6 @@
 # engineering-toolkit
 
-可在不同项目中独立使用的工程 CLI：统一发现 10 个工程工具，按需获取 Skill 和资源，调用 44 个已声明动作，并注册新的本地工具。不依赖 Pi SDK，不启动内部模型。
+可在不同项目中独立使用的工程 CLI：统一发现 10 个工程工具，按需获取 Skill 和资源，调用 49 个已声明动作，并注册新的本地工具。不依赖 Pi SDK，不启动内部模型。
 
 **Pi 保留 `engineering-toolkit` 自动路由入口和手动 `/skill:` 代理；内置模块启用后使用当前源码，外部模块仍须审核信任。**
 
@@ -41,6 +41,10 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 共用状态选择规则�
 - `git` 提供双阶段变基和可审阅的冲突解决提交；启动和完成须提供已批准的完整提交 SHA，启动、完成和取消均会修改本地仓库，详见 `toolkit resource git references/rebase/guide.md`。若另行安装 Pi 的 `toolkit-rebase`，它是独立副本，不随 toolkit 更新。
 - `redmine` 统一管理工单创建、修改、回复及 Textile 写作，原回复和 Wiki 测试方案能力迁入内部参考资料；远端写入仍须批准。
 - `personal-work merged-stats` 统计已核实合入事件的主线前后差异；合入时间、事件归属和来源覆盖仍须另行核实。`redmine activity-list` 必须指定时区，结果仅覆盖当前指派且可见的工单。
+
+## 全历史个人研发活动采集（可选）
+
+使用 `toolkit skill personal-work history` 获取工作流。新增 Redmine/GitLab `history-export`、Pi `pi-history-export`、DingTalk `dingtalk-history-export` 和 `history-index`，复用现有 CLI 授权及执行契约，不启动模型。显式授权范围、无近期过滤、JSONL 持久化、完整性报告、精确去重；输出必须在工具链工作树之外，钉钉仅接收获准的 JSON/JSONL 导出，不解密客户端缓存。具体配置及局限见[全历史采集指引](src/tools/personal-work/references/history/guide.md)。
 
 ## Pi MR 修复独立审核（可选）
 

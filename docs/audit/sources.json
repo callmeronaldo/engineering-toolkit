@@ -130,7 +130,7 @@
     },
     {
       "destination": "src/tools/redmine/SKILL.md",
-      "candidateSha256": "2d115cecc1b4f8ebb886aa8d4821db5e3e4409b77cdee1f1481e62719455a87a"
+      "candidateSha256": "b33147e7c779e710d492f131632cce6464c1722fa22f833fe2f82d24af56f3c9"
     },
     {
       "destination": "src/tools/redmine/attachments.js",
