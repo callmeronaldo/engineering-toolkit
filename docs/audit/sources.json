@@ -154,7 +154,7 @@
     },
     {
       "destination": "src/tools/redmine/references/issue-reply.md",
-      "candidateSha256": "be6fa875f31d3f4695d7e9597cf937bb77decaeb4c0e6a63bef0184d9beb3d04"
+      "candidateSha256": "199395bc315ddd8bb96d757c55e08b1f1b4aa642605a98d0f52077b7dc4fa09d"
     },
     {
       "destination": "src/tools/redmine/references/test-plan-template.md",
@@ -166,7 +166,7 @@
     },
     {
       "destination": "src/tools/redmine/references/textile.md",
-      "candidateSha256": "c80271693543ad99d27b12da2e7b8b48ab8f453efc09d4847c0d1fcdff544d1e"
+      "candidateSha256": "fb6977ecaeb37f678169a37aa71a6cfebcf91dbca045a651329e52c2d5b9d057"
     },
     {
       "destination": "src/tools/redmine/reports.js",
