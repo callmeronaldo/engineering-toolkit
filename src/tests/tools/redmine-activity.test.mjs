@@ -158,6 +158,37 @@ test('Redmine activity reports partial assignment scope and filters in the reque
   assert.equal(reassigned.body.data.coverage.complete, false);
   assert.deepEqual(reassigned.body.data.records, []);
   assert.match(reassigned.body.data.errors[0], /Assignment changed/);
+  await t.test('reply-period selects full replies by author across assignments and pages', async () => {
+    const notes = '  ' + '多行回复'.repeat(20) + '\n\n* 保留原文\n';
+    issues[1].journals = [
+      { ...second, id: 201, notes },
+      { ...second, id: 202, notes: 'other-user', user: { id: 8 } },
+      { ...second, id: 203, notes: 'private', private_notes: true },
+      { ...second, id: 204, notes: '   ' },
+      { ...second, id: 205, notes: null, details: [{ name: 'status_id' }] },
+    ];
+    issuePage = offset => ({ offset, total_count: 2, issues: [{ id: offset ? 99 : 11 }] });
+    const start = requests.length;
+    const { status, body: { data } } = await query(day, 'reply-period');
+    assert.equal(status, 0);
+    assert.equal(data.source, 'redmine.reply');
+    assert.deepEqual(data.coverage, { scope: 'visible-updated-by-user', complete: true });
+    assert.deepEqual(data.records.map(r => r.notes), ['first-second', notes, 'last-second']);
+    assert.equal(data.records[1].issueId, 99);
+    assert.equal(data.records[1].notesTruncated, false);
+    const pages = requests.slice(start).filter(url => url.pathname === '/issues.json');
+    assert.deepEqual(pages.map(url => url.searchParams.get('offset')), ['0', '1']);
+    for (const { searchParams } of pages) {
+      assert.equal(searchParams.get('updated_by'), '7');
+      assert.equal(searchParams.has('assigned_to_id'), false);
+      assert.equal(searchParams.get('status_id'), '*');
+    }
+    issues[1].journals = [issues[1].journals[1]];
+    const failed = await query(day, 'reply-period');
+    assert.equal(failed.body.data.coverage.complete, false);
+    assert.match(failed.body.data.error, /updated_by/);
+    assert(!JSON.stringify(failed.body.data).includes('other-user'));
+  });
   issuePage = () => ({ offset: 0, total_count: 2, issues: [{ id: 12 }, { id: 404 }] });
   second.notes = 'x'.repeat(64) + 'hidden-suffix';
   const failed = await period(day);

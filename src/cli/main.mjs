@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { isUtf8 } from 'node:buffer';
 import { createInterface } from 'node:readline';
 import { check, readJson, inside, object, ToolkitError } from '../core/files.mjs';
-import { loadTool, registry, findTool, summary, actionDependencies, requiredSources } from '../core/registry.mjs';
+import { loadTool, registry, findTool, summary, actionContract, actionDependencies, requiredSources } from '../core/registry.mjs';
 import { resolveState, readState, saveState, withLock, migrateBuiltinNames } from '../core/state.mjs';
 import { prepare, execute } from '../core/run.mjs';
 
@@ -102,10 +102,7 @@ function toolInfo(view, tool, selection = []) {
   let definition = tool.definition;
   if (selection.length) {
     details.actions = [...new Set(selection)];
-    const actions = Object.fromEntries(details.actions.map(name => {
-      check(Object.hasOwn(definition.actions, name), 'ACTION', `Unknown action ${details.id}.${name}`);
-      return [name, definition.actions[name]];
-    }));
+    const actions = Object.fromEntries(details.actions.map(name => [name, actionContract(definition, name)]));
     definition = { version: definition.version, actions };
   }
   const dependencies = Object.fromEntries(details.actions.map(name => [name, actionDependencies(definition.actions[name])]));
@@ -118,7 +115,9 @@ function infoText(data) {
     Source: data.source, Directory: data.root, 'SHA-256': data.digest, 'Manual only': data.manualOnly,
     Requires: data.requires, Skill: data.skill,
     ...(data.definition.resources && { Entries: data.definition.entries ?? {}, Resources: data.definition.resources }),
-    Actions: data.definition.actions, 'Missing dependencies': data.dependencies, 'Format version': data.definition.version,
+    Actions: Object.fromEntries(Object.entries(data.definition.actions).map(([name, action]) => [name,
+      action.variants ? { description: action.description, resource: Object.keys(action.variants) } : action])),
+    'Missing dependencies': data.dependencies, 'Format version': data.definition.version,
   };
   return Object.entries(fields).flatMap(([name, value]) => detailLines(name, value)).join('\n') + '\n';
 }
@@ -157,6 +156,11 @@ function skillContent(tool, stateFile, entry) {
   const toolkitPath = path.join(projectRoot, 'toolkit');
   let body = fs.readFileSync(skill, 'utf8');
   if (entry !== undefined) {
+    // Existing project adapters still request the former Redmine workflow names.
+    if (tool.source === 'builtin' && tool.definition.id === 'redmine') {
+      const previous = { 'test-plan': 'create-plan', 'issue-analysis': 'analyze-issue', 'issue-reply': 'draft-reply' };
+      if (Object.hasOwn(previous, entry)) entry = previous[entry];
+    }
     check(Object.hasOwn(tool.definition.entries ?? {}, entry), 'RESOURCE', `Unknown entry: ${entry}`);
     const resource = tool.definition.entries[entry].resource;
     const file = inside(tool.root, resource);
@@ -287,7 +291,7 @@ export async function main(argv = process.argv.slice(2)) {
       const result = await execute(plan, options.confirm);
       process.stdout.write(JSON.stringify(result, null, 2) + '\n');
       return result.ok ? result.exitCode : (result.exitCode || 1);
-    }, () => findTool(viewNow(), args[0], true).definition.actions[args[1]]?.effect === 'read');
+    }, () => actionContract(findTool(viewNow(), args[0], true).definition, args[1]).effect === 'read');
   }
   if (command === 'validate' && options.plan) {
     count(args, 1, Infinity);

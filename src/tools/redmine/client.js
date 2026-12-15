@@ -102,6 +102,10 @@ async function request(method, endpoint, options = {}) {
     signal: AbortSignal.timeout(30000),
   });
 
+  if (method === 'GET' && options.expectNotFound) {
+    if (response.status === 404) return;
+    throw new Error(`Deletion not verified: HTTP ${response.status}; check manually before retrying`);
+  }
   if (!response.ok) {
     const message = `Request failed: ${response.status} ${response.statusText}`;
     throw new Error(message);
@@ -115,7 +119,8 @@ async function request(method, endpoint, options = {}) {
     };
   }
 
-  if (method === "PUT" && response.status === 204) return null;
+  if (method === 'DELETE' && response.status !== 204) throw new Error(`Unconfirmed deletion: HTTP ${response.status}`);
+  if ((method === 'PUT' || method === 'DELETE') && response.status === 204) return null;
   return response.json();
 }
 

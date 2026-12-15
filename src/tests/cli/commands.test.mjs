@@ -175,8 +175,10 @@ test('info ID ACTION scopes the contract without running or enabling the action'
   assert.equal(single.available, false);
   assert.equal(single.digest, full.digest);
   assert.deepEqual(single.actions, ['issue-get']);
-  assert.deepEqual(single.definition.actions, { 'issue-get': full.definition.actions['issue-get'] });
-  assert.deepEqual(single.dependencies, { 'issue-get': full.dependencies['issue-get'] });
+  assert.deepEqual(full.actions, ['read', 'create', 'update', 'delete']);
+  const read = s.invoke(['info', 'redmine', 'read.issue']).data;
+  assert.deepEqual(single.definition.actions, { 'issue-get': read.definition.actions['read.issue'] });
+  assert.deepEqual(single.dependencies, { 'issue-get': read.dependencies['read.issue'] });
   assert(!Object.hasOwn(single.definition, 'resources'));
   const text = s.raw(['info', 'redmine', 'issue-get']);
   assert.equal(text.status, 0);
@@ -198,8 +200,9 @@ test('info selects several contracts in request order or rejects the entire sele
   assert.deepEqual(Object.keys(selected.definition.actions), names);
   assert.deepEqual(Object.keys(selected.dependencies), names);
   for (const name of names) {
-    assert.deepEqual(selected.definition.actions[name], full.definition.actions[name]);
-    assert.deepEqual(selected.dependencies[name], full.dependencies[name]);
+    const variant = Object.values(full.definition.actions.read.variants).find(v => v.legacy === name);
+    assert.deepEqual(selected.definition.actions[name].parameters, variant.parameters);
+    assert.deepEqual(selected.dependencies[name], full.dependencies.read);
   }
   const text = s.raw(['info', 'redmine', ...names]);
   assert.match(text.stdout, /user-my-id:[\s\S]*time-entry-period:[\s\S]*activity-period:[\s\S]*issue-get:/);

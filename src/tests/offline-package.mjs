@@ -124,7 +124,7 @@ try {
   fs.writeFileSync(skill, original);
   old(['validate']);
   assert.match(old(['skill', 'fixture-project']).content, /Original project rules/);
-  assert(old(['info', 'redmine']).actions.includes('activity-period'));
+  assert(old(['info', 'redmine']).actions.includes('read'));
   assert(fs.readFileSync(oldState).equals(saved));
   current(['skill', 'fixture-project'], 'UNAVAILABLE');
   console.log('Fresh install, relocation, disable, review and paired rollback passed');

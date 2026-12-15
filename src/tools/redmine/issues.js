@@ -163,6 +163,32 @@ async function handleIssueGet(args) {
   });
 }
 
+async function handleIssueRelations(args) {
+  const issueId = Number(args.issue_id);
+  const { issue } = await request('GET', `/issues/${issueId}.json`, {
+    query: { include: 'relations,children' },
+  });
+  if (issue?.id !== issueId || !Array.isArray(issue.relations) ||
+      (issue.children !== undefined && !Array.isArray(issue.children))) {
+    throw new Error(`Incomplete relations for issue ${issueId}`);
+  }
+  const validId = id => Number.isSafeInteger(id) && id > 0;
+  const parentId = issue.parent == null ? null : issue.parent.id;
+  const childIds = (issue.children ?? []).map(child => child?.id);
+  if ((issue.parent != null && !validId(parentId)) || !childIds.every(validId)) {
+    throw new Error(`Invalid hierarchy for issue ${issueId}`);
+  }
+  const relations = issue.relations.map(relation => {
+    const { id, issue_id: from, issue_to_id: to, relation_type: type, delay } = relation ?? {};
+    if (![id, from, to].every(validId) || (from !== issueId && to !== issueId) ||
+        typeof type !== 'string' || !type.trim()) {
+      throw new Error(`Invalid relation for issue ${issueId}`);
+    }
+    return { id, from, to, type, delay };
+  });
+  return { issueId, parentId, childIds, relations };
+}
+
 async function handleIssueCreateOptions(args) {
   for (const key of ["project_id", "tracker_id"]) {
     if (!/^[1-9]\d*$/.test(args[key]) || !Number.isSafeInteger(Number(args[key]))) {
@@ -341,6 +367,22 @@ async function updateIssue(args, changes) {
   return { issue, issue_url: new URL(`issues/${id}`, ensureBaseUrl()).href, ...(journal ? { journal_id: journal.id } : {}) };
 }
 
+async function handleIssueDelete(args) {
+  const issueId = Number(args.issue_id);
+  const path = `/issues/${issueId}.json`;
+  const { issue } = await request('GET', path, { query: { include: 'children' } });
+  if (issue?.id !== issueId || issue.subject !== args.expected_subject ||
+      issue.updated_on !== args.expected_updated_on || !Number.isFinite(Date.parse(issue.updated_on))) {
+    throw new Error('Issue does not match the approved subject and update time');
+  }
+  if (issue.children !== undefined && (!Array.isArray(issue.children) || issue.children.length)) {
+    throw new Error('Refusing to delete an issue with children or invalid hierarchy');
+  }
+  await request('DELETE', path);
+  await request('GET', path, { expectNotFound: true });
+  return { issueId, deleted: true };
+}
+
 async function handleIssueUpdate(args) {
   return updateIssue(args, { ...issueFields(args), ...pickDefined({ notes: issueText(args, "notes") }) });
 }
@@ -383,9 +425,11 @@ module.exports = {
   handleTrackerList,
   handleIssueSearch,
   handleIssueGet,
+  handleIssueRelations,
   handleIssueList,
   handleIssueCreateOptions,
   handleIssueCreate,
   handleIssueUpdate,
+  handleIssueDelete,
   handleIssueReply,
 };

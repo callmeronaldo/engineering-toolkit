@@ -73,7 +73,7 @@ pi --no-skills --no-extensions \
 
 - `list [--skills] [--json]`：默认以英文文本列出全部内置/已登记外部工具的 ID、名称、状态和注册表诊断；`--skills` 只列出有 Skill 的模块，不改变状态。无法从状态直接判断的不可用原因单独显示。`--json` 返回 `id`、`title`、`registered`、`enabled`、`available`、`reason` 和诊断；使用 `--skills` 时每个模块额外返回声明的 `entries`。原列表中的描述、来源、路径、摘要、资源及动作等详情应通过 `info ID --json` 获取。
 - `info ID [--json]`：默认以英文文本展示工具描述、子入口、动作参数、副作用、依赖、资源、来源和当前摘要；`--json` 返回完整结构化详情。未登记或禁用时仍可查看元数据。
-- `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine issue-get` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码。
+- `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine read.issue` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码。
 - `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`。若已加载父模块，只补读 `toolkit resource git references/commit/guide.md`；正文已附时不重复取。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
 - `resources ID`：列出显式声明的资源。
 - `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。
@@ -95,7 +95,7 @@ pi --no-skills --no-extensions \
 这只是调用示例，不是本轮已经执行的远端验证。`--input` 接受普通 JSON 文件；从管道或重定向读取时用 `--input -`，不要传 `/dev/stdin` 或 Bash 的 `--input <(...)`。
 
 ```bash
-printf '%s\n' '{"issueId":12345}' | ./toolkit run redmine issue-get --input - --dry-run
+printf '%s\n' '{"resource":"issue","issueId":12345}' | ./toolkit run redmine read --input - --dry-run
 ```
 
 `--input` 文件相对于启动 CLI 时的当前目录，JSON 中声明为 `file` 的相对路径则相对于 `--cwd`；两者不同时使用绝对路径。JSON 必须为 UTF-8。未知字段、缺少必填字段、类型错误、越界数值及 option-like 字符串会被拒绝；字符串参数目前不接受以 `-` 开头的值，长正文可使用动作声明的输入文件。
@@ -106,15 +106,29 @@ GitLab/MR URL 输入要求规范 HTTPS 地址，不接受 URL 内嵌凭据、que
 
 `info` 明示 `output: text` 的旧 Redmine 动作继续返回原有文本，外层 JSON 的 `stdout` 是文本，不是已规范化的领域数据。不能依赖解析展示文本来补造稳定结构化 API。其他已有 JSON 脚本的数据放在 `data` 中。先保存并核对原命令结果再解析；不要求 `jq`，可使用 Python 3 或 Node.js 标准库。
 
+## Redmine 工作流与资源
+
+创建任务单用 `toolkit skill redmine create-task`，创建缺陷单用 `toolkit skill redmine create-bug`。两个工作流共用 `create` 和 `"resource":"issue"`，通过项目启用的 `trackerId` 区分类型。只要求草稿时不写入。编写测试方案用 `toolkit skill redmine create-plan`，分析工单用 `toolkit skill redmine analyze-issue`，起草回复用 `toolkit skill redmine draft-reply`。工作流按“动词 + 对象”命名，指引文件与入口同名。
+
+执行时只需 `read`、`create`、`update`、`delete`。`toolkit info redmine` 列出资源，`toolkit info redmine read.issue-replies` 展开指定资源的参数。输入 JSON 用 `resource` 选择资源，其他字段与所选资源的参数一一对应。
+
+```bash
+# 查看最新一条非私密回复
+printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolkit run redmine read --input -
+```
+
+旧的独立动作名仍可用于原有脚本，输入保持不变。例如 `issue-get` 等价于 `read` 加 `"resource":"issue"`。切换调用方式后须重新预览写入。下载文件属于本地创建，不属于只读操作。删除只支持单张工单，要求核对标题、更新时间及子工单，并明确批准永久删除。
+
 ## 跨来源证据
 
-`redmine activity-period`、`redmine time-entry-period` 默认提供以下字段。`personal-work pi-activity`、`gitlab mr-collect` 和 `personal-work merged-stats` 需在原输入 JSON 中加 `"evidence": true`，省略时保留原输出。证据模式只调整输出，不改变查询范围、读取授权或确认流程。
+`redmine read` 的 `activity-summary`、`author-replies`、`time-report` 默认提供以下字段。`personal-work pi-activity`、`gitlab mr-collect` 和 `personal-work merged-stats` 需在原输入 JSON 中加 `"evidence": true`，省略时保留原输出。证据模式只调整输出，不改变查询范围、读取授权或确认流程。
 
 检查 CLI 外层 `ok`、`complete` 后再看 `data`：`source` 标识来源，`identity` 和 `period` 限定对象和时间，`records` 存放该来源的记录。`coverage.complete` 仅针对 `coverage.scope`；同时核对 `limitations` 和 `errors`。失败时可能只有部分记录或根本没有 `data`，不能据此认定无活动。不要重复计算同一工作在不同来源的佐证。
 
 | 来源 | 对象和时间 | 不能据此推断 |
 | --- | --- | --- |
 | `redmine.activity` | 用户、`created_on` 本地日期、可见且当前指派的工单 | 已转派工单的完整历史 |
+| `redmine.reply` | `userId`、`startDate` 至 `endDate`（含首尾）、`timezone`。按 `updated_by` 查可见工单，按作者及 `created_on` 取非私密回复全文 | 已删除、私密或不可见的回复；编辑前的内容 |
 | `redmine.time-entry` | 用户、`spent_on` 日期 | 未登记的实际时长 |
 | `pi.activity` | 顶层用户消息，按指定时区和会话分日 | 真实作者、连续工作时长；结果仍含个人数据 |
 | `gitlab.mr-comments` | 单 MR 快照和评论元数据；`period: null`，未按人或期间过滤 | 全项目覆盖、评论内容或实际合入；审阅须用默认格式 |
@@ -127,12 +141,13 @@ GitLab/MR URL 输入要求规范 HTTPS 地址，不接受 URL 内嵌凭据、que
 `private-read`、`local-write`、`remote-write`、`execute` 均要求精确预览摘要：
 
 ```bash
-./toolkit run redmine time-entry-create --input approved-entry.json --dry-run
+# approved-entry.json 需包含 "resource":"time-entry" 及已批准的工时字段
+./toolkit run redmine create --input approved-entry.json --dry-run
 # 核对 targets、args、cwd、effect、files 和 confirmation，并取得用户批准
-./toolkit run redmine time-entry-create --input approved-entry.json --confirm <digest>
+./toolkit run redmine create --input approved-entry.json --confirm <digest>
 ```
 
-`redmine issue-create` 使用相同的预览与确认流程。输入至少包含 `projectId` 和 `subject`；`issue-create-options` 可查询指定项目与 tracker 的自定义字段、open 版本和推荐 Bug 版本。创建时可指定 `descriptionFile`、`customFieldsFile`（内容纳入确认摘要），自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`issue-update` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`issue-reply` 仅追加回复。二者均回读核对，回复返回新增 `data.journal_id`。完整参数见 `toolkit info redmine`，使用方法见 `toolkit skill redmine`。回复及测试方案指引通过 `toolkit resource redmine references/issue-reply.md` 和 `references/test-plan.md` 获取。
+`redmine create` 创建工单使用相同的预览与确认流程。输入至少包含 `"resource":"issue"`、`projectId` 和 `subject`；`read` 的 `issue-fields` 可查询指定项目与 tracker 的自定义字段、open 版本和推荐 Bug 版本。创建时可指定 `descriptionFile`、`customFieldsFile`（内容纳入确认摘要），自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`update` 的 `issue` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`create` 的 `reply` 仅追加回复。二者均回读核对，回复返回新增 `data.journal_id`。完整参数见 `toolkit info redmine`，使用方法见 `toolkit skill redmine`。`draft-reply` 只起草，不等同于发布回复。
 
 摘要绑定模块源码、动作、参数、工作目录、输入文件内容和全部当前进程环境；任一变化均需重新预览和确认。Pi 可能在命令环境中注入模型或思考强度等信息，预览和执行应尽量保持同一环境。`run` 返回顶层 `CONFIRMATION` 时动作尚未启动；核对请求及环境后重新预览，确认变化不影响目标和副作用且仍在原授权内时可复用批准，无法确认时停止并询问。错误中的新摘要不代表用户批准。环境值不整体输出，明确的 BASE_URL 目标会展示，凭据仅参与摘要，不回显。凭据沿用环境/既有 CLI 存储，不进入动作 JSON 或工具状态。
 
@@ -165,7 +180,7 @@ GitLab/MR URL 输入要求规范 HTTPS 地址，不接受 URL 内嵌凭据、que
 
 ## 本机健康检查
 
-`toolkit doctor` 检查状态、版本、注册表诊断及已启用模块的运行依赖；仅需某项能力时用 `toolkit doctor redmine issue-get`。默认模式列出禁用和未登记模块但不要求启用；指定模块时要求其可用。`missing` 仅列缺失的命令和环境变量名，不运行工具、不打印变量值、不联网。
+`toolkit doctor` 检查状态、版本、注册表诊断及已启用模块的运行依赖；仅需某项能力时用 `toolkit doctor redmine read.issue`。默认模式列出禁用和未登记模块但不要求启用；指定模块时要求其可用。`missing` 仅列缺失的命令和环境变量名，不运行工具、不打印变量值、不联网。
 
 检查成功且范围内就绪返回 0；未初始化、来源失信或缺少所需依赖返回 1，查看 `data.ready`、`reason`、`missing` 和 `diagnostics`，不要只看顶层 `ok`。未知模块、未知动作或状态损坏等错误返回 2。就绪不保证远端权限、凭据有效性或命令版本兼容。
 
@@ -194,7 +209,7 @@ GitLab/MR URL 输入要求规范 HTTPS 地址，不接受 URL 内嵌凭据、que
 - 存在已启用的必需依赖方时拒绝禁用/移除；先处理依赖方，不静默级联。`mr` 依赖 `gitlab`，须先启用 `gitlab`，禁用或移除它前须先禁用 `mr`。
 - `git` 的 `rebase-start`、`rebase-finish`、`rebase-abort` 改写本地仓库并需要单独预览确认；`rebase-status` 只读取当前工作树状态。启动必须提供已批准的 `expectedBranch` 和 `expectedBase` 完整 SHA；完成必须提供 `expectedOriginal`、`expectedBase`、`expectedSemantic`，详见 `toolkit resource git references/rebase/guide.md`。启动成功可能停在冲突；fetch 后基线变化会停止，但 fetch 的本地引用更新不会回滚。
 - `redmine activity-list` 必须提供 `userId`、`startDate` 和 IANA `timezone`；可选 `endDate` 按该时区的本地自然日含首尾筛选。只查询当前指派且可见的工单，不能将空结果视为完整历史。
-- `redmine time-entry-period` 按 `userId` 和 `startDate`、`endDate` 查询已登记工时（按 `spent_on` 含首尾）。它和活动查询都核对分页偏移、总数和重复 ID。分页不完整时不能推断期间总量。
+- `redmine read` 的 `time-report` 按 `userId` 和 `startDate`、`endDate` 查询已登记工时（按 `spent_on` 含首尾）。它和活动查询都核对分页偏移、总数和重复 ID。分页不完整时不能推断期间总量。
 - `personal-work merged-stats` 以已核实的主线更新前后快照及事件时间为输入，核对主线第一父链与区间重叠；`sourceCoverage: not-verified` 表示动作未验证输入事件的真实性或完整性。
 - 注册表 ID 冲突只阻断冲突模块及其依赖方；Pi 仍提示诊断并展示其他可用入口。状态文件损坏时整体停止，不回退为全部启用。损坏外部模块仍可按已登记 ID 移除。
 

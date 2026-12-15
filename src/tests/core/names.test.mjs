@@ -14,7 +14,7 @@ const catalog = [
   ['gitlab-query','gitlab','GitLab Operations'],
   ['mr-comments-review','mr','Merge Request Operations'],
   ['plan-review','plan-review','Plan Review'],
-  ['redmine','redmine','Redmine Management'],
+  ['redmine','redmine','Redmine Issues, Wiki and Time Tracking'],
   ['personal-work','personal-work','Personal Work'],
   ['test-workflow','api-test','API Testing'],
   ['skill-maintainer','skill-maintenance','Skill Maintenance'],
@@ -112,7 +112,10 @@ test('Redmine merge removes old built-in registrations without trusting new writ
   assert.throws(()=>migrateBuiltinNames({version:1,tools:{redmine:entry(true,'/external/redmine'),'redmine-reply':entry()}}),error=>error.code==='CONFLICT');
   const digest=s.call(['info','redmine']).body.data.digest;
   assert.equal(s.call(['enable','redmine','--trust',digest]).status,0);
-  for(const path of ['references/issue-reply.md','references/test-plan.md']) assert.equal(s.call(['resource','redmine',path,'--json']).status,0);
+  for (const [previous, current] of [['issue-reply','draft-reply'], ['test-plan','create-plan'], ['issue-analysis','analyze-issue']]) {
+    assert.equal(s.call(['resource','redmine',`references/${current}.md`,'--json']).status,0);
+    assert.equal(s.call(['skill','redmine',previous,'--json']).body.data.entry, current);
+  }
 });
 
 test('externalized knowledge needs explicit removal; migration never substitutes code or trusts an adapter', t => {

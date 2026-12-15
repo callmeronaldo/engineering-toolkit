@@ -137,12 +137,53 @@ async function* periodPages(resource, query) {
   } while (offset < totalCount);
 }
 
-async function collectActivities({ userId, startDate, endDate, formatter, strict }, add) {
+async function getIssueJournals(id) {
+  const { issue } = await request('GET', `/issues/${id}.json`, { query: { include: 'journals' } });
+  if (issue?.id !== id || !issue.subject || !Array.isArray(issue.journals)) {
+    throw new Error(`Incomplete activity detail for issue ${id}`);
+  }
+  return issue;
+}
+
+function isReply(journal) {
+  return !journal.private_notes && Boolean(journal.notes?.trim());
+}
+
+async function handleIssueJournals(args) {
+  const issueId = Number(args.issue_id);
+  const range = args.start_date !== undefined || args.end_date !== undefined ? dateRange(args) : null;
+  const timezone = range ? args.timezone : args.timezone ?? 'UTC';
+  const formatter = activityTimeFormatter(timezone);
+  const issue = await getIssueJournals(issueId);
+  const records = [];
+  const seen = new Set();
+  for (const journal of issue.journals) {
+    if (!Number.isSafeInteger(journal?.id) || journal.id < 1 || seen.has(journal.id)) {
+      throw new Error('Invalid or duplicate journal ID');
+    }
+    seen.add(journal.id);
+    if (!isReply(journal) || (args.journal_id && journal.id !== Number(args.journal_id))) continue;
+    const userId = journal.user?.id;
+    if (!Number.isSafeInteger(userId) || userId < 1) throw new Error(`Missing author for journal ${journal.id}`);
+    if (args.user_id && userId !== Number(args.user_id)) continue;
+    const createdOn = journal.created_on;
+    const { date, time } = activityLocalTime(createdOn, formatter);
+    if (range && (date < range.from || date > range.to)) continue;
+    records.push({ journalId: journal.id, userId, createdOn, date, time, notes: journal.notes });
+  }
+  records.sort((a, b) => Date.parse(b.createdOn) - Date.parse(a.createdOn) || b.journalId - a.journalId);
+  const totalCount = records.length;
+  if (args.limit) records.splice(Number(args.limit));
+  return { issueId, timezone, totalCount, hasMore: records.length < totalCount, records };
+}
+
+async function collectActivities({ userId, startDate, endDate, formatter, strict, repliesOnly }, add) {
   // Widen the date query for differences between the requested and server time zones.
   const candidateStart = new Date(`${startDate}T00:00:00Z`);
   candidateStart.setUTCDate(candidateStart.getUTCDate() - 2);
   // A later edit must not hide an issue with journals inside the requested period.
-  const query = { assigned_to_id: userId, updated_on: `>=${candidateStart.toISOString().slice(0, 10)}`,
+  const userFilter = repliesOnly ? { updated_by: userId } : { assigned_to_id: userId };
+  const query = { ...userFilter, updated_on: `>=${candidateStart.toISOString().slice(0, 10)}`,
     status_id: '*', sort: 'updated_on:desc' };
   const ids = new Set();
   for await (const { batch } of periodPages('issues', query)) {
@@ -155,11 +196,15 @@ async function collectActivities({ userId, startDate, endDate, formatter, strict
   }
 
   async function collect(id) {
-    const { issue } = await request('GET', `/issues/${id}.json`, { query: { include: 'journals' } });
-    if (issue?.id !== id || !issue.subject || !Array.isArray(issue.journals)) {
-      throw new Error(`Incomplete activity detail for issue ${id}`);
+    const issue = await getIssueJournals(id);
+    if (repliesOnly) {
+      // Some servers silently ignore unsupported issue filters. Do not continue a broad scan.
+      if (!issue.journals.some(journal => journal?.user?.id === userId)) {
+        throw new Error(`Cannot verify updated_by for issue ${id}: no visible journal by requested user`);
+      }
+    } else if (strict && issue.assigned_to?.id !== userId) {
+      throw new Error(`Assignment changed for issue ${id}`);
     }
-    if (strict && issue.assigned_to?.id !== userId) throw new Error(`Assignment changed for issue ${id}`);
     for (const journal of issue.journals) {
       if (strict && !Number.isSafeInteger(journal?.user?.id)) throw new Error(`Missing journal author for issue ${id}`);
       if (journal?.user?.id !== userId) continue;
@@ -247,23 +292,26 @@ async function periodEvidence(args, source, scope, period, collect) {
   return result;
 }
 
-async function handleActivityPeriod(args) {
+async function handleActivityPeriod(args, { repliesOnly = false } = {}) {
   const formatter = activityTimeFormatter(args.timezone);
   const period = { dateField: 'created_on', timezone: args.timezone };
-  const result = await periodEvidence(args, 'redmine.activity', 'visible-current-assignee', period, async (result, add) => {
-    result.limitations.push('reassigned-issues-may-be-missing');
+  const source = repliesOnly ? 'redmine.reply' : 'redmine.activity';
+  const scope = repliesOnly ? 'visible-updated-by-user' : 'visible-current-assignee';
+  const result = await periodEvidence(args, source, scope, period, async (result, add) => {
+    result.limitations.push(repliesOnly ? 'private-notes-excluded' : 'reassigned-issues-may-be-missing');
     const seen = new Set();
     const { userId, startDate, endDate } = result;
-    await collectActivities({ userId, startDate, endDate, formatter, strict: true }, (issue, journal, localTime) => {
+    await collectActivities({ userId, startDate, endDate, formatter, strict: true, repliesOnly }, (issue, journal, localTime) => {
       if (!Number.isSafeInteger(journal.id) || journal.id < 1 || seen.has(journal.id)) {
         throw new Error('Invalid or duplicate journal ID');
       }
       seen.add(journal.id);
+      if (repliesOnly && !isReply(journal)) return;
       const fields = (journal.details ?? []).map(detail => {
         if (typeof detail?.name !== 'string') throw new Error(`Invalid field in journal ${journal.id}`);
         return detail.name;
       });
-      const notes = truncateActivityNotes(journal.notes);
+      const notes = repliesOnly ? journal.notes : truncateActivityNotes(journal.notes);
       add({ issueId: issue.id, subject: issue.subject, journalId: journal.id, createdOn: journal.created_on,
         date: localTime.date, time: localTime.time, fields, notes, notesTruncated: notes !== (journal.notes || '') });
     });
@@ -329,6 +377,7 @@ async function handleTimeEntryCreate(args) {
 module.exports = {
   handleActivityList,
   handleActivityPeriod,
+  handleIssueJournals,
   handleTimeEntryList,
   handleTimeEntryPeriod,
   handleTimeEntryActivityList,

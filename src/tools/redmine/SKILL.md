@@ -1,50 +1,52 @@
 ---
 name: redmine
-description: Redmine 工单管理、查询、创建、修改与回复，项目、用户、Wiki、附件及工时操作。用户要求起草缺陷单、工单回复、Redmine Wiki 测试方案或操作 Redmine 时使用；只起草不发布，远端写入须明确授权。
+description: 创建 Redmine Task 任务单和 Bug 缺陷单、分析工单、处理反馈、起草回复、编写 Wiki 测试方案，以及查询和管理工单、用户、附件与工时。默认只读或起草，写入须核实目标和授权。
 ---
 
-# Redmine 操作
+# Redmine 工单与工时管理
 
-## 用法
+## 按任务选择工作流
 
-已知动作时用 `toolkit info redmine <动作>` 核对 JSON 字段、输出类型和副作用（如 `toolkit info redmine issue-get`）；查全部动作用 `toolkit info redmine`。通过 `toolkit run` 调用，不直接执行内部脚本。示例中的 `toolkit` 按入口指引替换为本套件的绝对路径，并使用同一状态文件。
+| 用户目标 | 指引 | 默认交付 |
+| --- | --- | --- |
+| 创建 Task 任务单 | `toolkit resource redmine references/create-task.md` | 目标、工作范围与验收条件 |
+| 创建 Bug 缺陷单 | `toolkit resource redmine references/create-bug.md` | 触发条件、实际与预期结果、证据 |
+| 编写 Wiki 测试方案 | `toolkit resource redmine references/create-plan.md` | 测试范围和场景，不执行测试、不更新 Wiki |
+| 分析问题、查看最新反馈或关联工单 | `toolkit resource redmine references/analyze-issue.md` | 结论、证据和待核实项 |
+| 起草、润色或修订工单回复 | `toolkit resource redmine references/draft-reply.md` | 中文 Textile 草稿，不发布 |
+| 提交新工单、修改、回复或删除工单 | `toolkit resource redmine references/issue-writes.md` | 核对目标和内容，批准后写入并回读 |
+
+已加载对应指引时不重复获取。复杂排版参见 [Textile 语法](references/textile.md)。接口测试转 `api-test`，工时核对和工作总结转 `personal-work`。
+
+## 基础操作
+
+只有四个动作。用输入 JSON 的 `resource` 选择对象。按入口要求使用同一套件绝对路径和状态文件，不直接调用内部脚本。
+
+| 动作 | 资源 | 效果 |
+| --- | --- | --- |
+| `read` | 工单、回复、关联、项目、版本、用户、Wiki、工时等 | 只读 |
+| `create` | `issue`、`reply`、`time-entry` | 创建工单、追加回复或登记工时 |
+| `create` | `attachment-file`、`issue-image-files` | 下载到指定本地路径，不上传 |
+| `update` | `issue` | 更新字段，可同时追加回复 |
+| `delete` | `issue` | 删除单张工单，不用于关闭或批量处理 |
 
 ```bash
-# issue.json: {"issueId": 123}
-toolkit run redmine issue-get --input issue.json --cwd <工作目录>
+toolkit info redmine                         # 工作流与各动作的资源清单
+toolkit info redmine read.issue-replies       # 指定资源的字段、依赖及副作用
+# query.json: {"resource":"issue-replies","issueId":123,"limit":1}
+toolkit run redmine read --input query.json --cwd <工作目录>
 ```
 
-不同动作保留 text 或 JSON 输出：检查外层 `ok`、退出码以及 `stdout` 或 `data`。CLI 固定禁用旧版本缓存；查询仍有分页和历史活动覆盖限制，不把部分结果当成全集。
+## 选择查询范围
 
-## 动作索引
+- **单张工单**：`issue` 含描述、历史和附件标记 `is_image`、`ai_readable_image`。`issue-replies` 只取非私密回复，`issue-relations` 核对关联方向。查可填字段和版本用 `issue-fields`。
+- **跨工单回复**：`author-replies` 按 `updated_by` 查可见工单，包括已转派工单。按作者和本地日期复核，`records[].notes` 保留全文，排除私密、空白及纯字段变更。仅在明确授权的用户和时段内采集，不将原文写入共享日志。
+- **活动与工时**：`activity-summary` 和 `activity-log` 仅扫描当前指派给该用户且可见的工单。评论可能截断，不能据此认定没有历史回复。`time-report` 按 `spent_on` 汇总可见记录，`time-entries` 仅返回单页文本。
 
-| 范围 | 动作 |
-| --- | --- |
-| 项目与版本 | `project-list`、`project-get`、`version-list`、`version-search` |
-| 问题与活动 | `issue-status-list`、`issue-status-search`、`tracker-list`、`issue-search`、`issue-get`、`issue-list`、`issue-create-options`、`issue-create`、`issue-update`、`issue-reply`、`activity-list`、`activity-period` |
-| Wiki | `wiki-search`、`wiki-get`、`wiki-list` |
-| 附件与图片 | `attachment-download`、`issue-images` |
-| 工时 | `time-entry-period`、`time-entry-list`、`time-entry-activity-list`、`time-entry-create` |
-| 用户 | `user-get`、`user-search`、`user-my-id` |
+期间查询指定 `userId`、`startDate` 和 `endDate`，日期格式为 YYYY-MM-DD，含首尾。回复与活动另给 `timezone`，如 `Asia/Shanghai`。仅文本活动查询允许省略结束日期。
 
-周工时与月度、季度总结共用 `toolkit run redmine time-entry-period --input period.json`。限定已授权的 `userId`、`startDate`、`endDate`（YYYY-MM-DD，按 `spent_on` 含首尾），检查外层 `ok`、`complete` 和 `data.complete`。仅在全部成功时汇总 `data.records`；`totalCount` 限于当前账号可见结果，不保证历史权限或跨页快照一致。失败时保留已核验的部分记录并报告缺口，不据此补录。单页文本查询仍使用 `time-entry-list`，日期可成对指定，`limit` 和 `offset` 写入输入 JSON。
+核对外层 `ok`、退出码、`complete` 及 `data` 或 `stdout`。期间证据另查 `data.coverage.complete`、`limitations` 和 `errors`，不能把部分结果、空结果或单页当作全集。失败时说明缺口，不据此补录工时。
 
-期间活动用 `toolkit run redmine activity-period --input activity.json`，必填 `userId`、`startDate`、`endDate`、`timezone`。与 `time-entry-period` 共用 `source`、`identity`、`period`、`records`、`coverage`、`limitations`、`errors`。核对外层 `ok`、`complete` 和 `data.coverage.complete`；失败时仅保留部分证据并说明缺口。完整性只针对声明范围，不保证历史覆盖或跨页快照一致。每条活动对应一个 `journalId`，保留原始时间和本地日期；`fields` 仅列变更字段，`notesTruncated` 表示评论截断，核实具体变化用 `issue-get`。
+## 写入边界
 
-文本查询 `activity-list` 的输入包括 `userId`、`startDate`（YYYY-MM-DD）和 `timezone`（IANA 时区，如 `Asia/Shanghai`）。统计指定期间时一并提供 `endDate`（YYYY-MM-DD）。按该时区的本地日期过滤活动，含首尾两天；省略结束日期时不限制上界。显示本地时间，方括号保留原始带时区时间。它只扫描当前指派给该用户且凭据可见的工单，不能据空结果推断没有历史活动；结果中明确提示这一限制。评论正文可能截断，需要时通过 `issue-get` 核对。
-
-`issue-get` 输出附件列表，并标记 `is_image` 和 `ai_readable_image`。附件与图片下载需显式提供输出路径，使用 `read` 读取图片，不要将其编码为 base64 输出到 stdout。
-
-## Textile 回复与测试方案
-
-按用户目的选择内部资料，不必为普通查询加载全部写作指引：
-
-- 起草、润色工单回复：`toolkit resource redmine references/issue-reply.md`，保留原回复文件约定；用户只要求草稿时不发布。
-- 编写或修订 Redmine Wiki 测试范围、策略、功能和升级场景：`toolkit resource redmine references/test-plan.md`，按需使用 [测试方案模板](references/test-plan-template.md)。只写方案不执行测试、不更新 Wiki；具体接口用例与执行使用 `api-test`。
-- 复杂排版：共用 [Textile 语法](references/textile.md)。
-
-## 写入前检查
-
-创建、修改或发布回复前，读取 `toolkit resource redmine references/issue-writes.md`，核对字段、正文和目标，文件修改后须重新预览和批准。普通查询不加载写入示例。
-
-下载、工单创建、修改、回复和工时创建不是只读动作：先预览并核对目标、输入、工作目录及确认摘要；本轮已有明确批准覆盖精确请求时复用，否则取得缺少的批准后执行。创建工时须确认目标问题、日期、时长、活动和备注；失败或结果不明时先核对远端，不自动重试。
+非只读操作先 `--dry-run`，核对目标、输入、工作目录、文件及副作用。本轮已有明确批准覆盖精确请求时复用，否则先取得批准，再以同一请求加 `--confirm <digest>`。文件修改后须重新预览和批准。工时须确认工单、日期、时长、活动及备注。下载后用 `read` 读取图片，不输出 base64。失败或结果不明时先核实实际状态，不自动重试写入。

@@ -28,6 +28,11 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
     const url = new URL(req.url, 'http://localhost');
     requests.push(url);
     const endpoint = url.pathname.replace(/^\/redmine/, '');
+    if (req.method === 'DELETE') {
+      assert.equal(endpoint, '/issues/17.json');
+      delete responses[endpoint];
+      res.writeHead(204); return res.end();
+    }
     const data = responses[endpoint];
     res.writeHead(endpoint === '/users.json' ? 403 : data ? 200 : 404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(data ?? {}));
@@ -59,4 +64,50 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
   const users = await query('user-search', { q: 'alex' });
   assert.match(users, /Alex[\s\S]*fallback/);
   assert.doesNotMatch(users, /Other/);
+
+  async function run(action, input, ...flags) {
+    fs.writeFileSync(path.join(root, 'input.json'), JSON.stringify(input));
+    const result = await cli('run', 'redmine', action, '--input', 'input.json', ...flags).catch(e => e);
+    const body = JSON.parse(result.stdout);
+    assert.equal(body.ok, !result.code);
+    return body;
+  }
+  const target = responses['/issues/17.json'].issue;
+  const note = { user: { id: 7 }, created_on: '2026-01-01T16:00:00Z', notes: 'x'.repeat(90) };
+  target.journals = [
+    { ...note, id: 2 }, { ...note, id: 1, created_on: '2026-01-01T15:59:59Z' },
+    { ...note, id: 3, private_notes: true }, { ...note, id: 4, notes: ' ' },
+    { ...note, id: 5, user: { id: 8 } },
+  ];
+  const replies = { resource: 'issue-replies', issueId: 17, userId: 7, limit: 1 };
+  const latest = (await run('read', replies)).data;
+  assert.equal(latest.totalCount, 2);
+  assert.equal(latest.hasMore, true);
+  assert.deepEqual(latest.records.map(r => [r.journalId, r.notes]), [[2, note.notes]]);
+  assert.equal(requests.at(-1).searchParams.get('include'), 'journals');
+  const day = { startDate: '2026-01-02', endDate: '2026-01-02', timezone: 'Asia/Shanghai' };
+  assert.equal((await run('read', { ...replies, ...day })).data.totalCount, 1);
+  assert.equal((await run('read', { ...replies, journalId: 1 })).data.records[0].journalId, 1);
+  target.relations = [{ id: 9, issue_id: 42, issue_to_id: 17, relation_type: 'blocks' }];
+  target.parent = { id: 10 }; target.children = [{ id: 20 }];
+  const links = await run('read', { resource: 'issue-relations', issueId: 17 });
+  assert.deepEqual(links.data, { issueId: 17, parentId: 10, childIds: [20], relations: [{ id: 9, from: 42, to: 17, type: 'blocks' }] });
+  const count = requests.length;
+  for (const invalid of [{}, { resource: 'constructor' }, { resource: 'reply' }, { ...replies, notes: 'no' },
+    { ...replies, startDate: day.startDate }]) assert.equal((await run('read', invalid)).ok, false);
+  const download = await run('create', { resource: 'attachment-file', attachmentId: 9, output: 'a.png' }, '--dry-run');
+  assert.equal(download.data.effect, 'local-write');
+  assert(download.data.requiresConfirmation);
+  target.updated_on = '2026-01-02T00:00:00Z';
+  const removal = { resource: 'issue', issueId: 17, expectedSubject: 'Fixture', expectedUpdatedOn: target.updated_on };
+  const plan = (await run('delete', removal, '--dry-run')).data;
+  assert.equal(plan.effect, 'remote-write');
+  assert.equal((await run('delete', removal)).error.code, 'CONFIRMATION');
+  const confirm = () => run('delete', removal, '--confirm', plan.confirmation);
+  assert.equal(requests.length, count);
+  assert.equal((await confirm()).ok, false); // child issue
+  target.children = []; target.subject = 'changed';
+  assert.equal((await confirm()).ok, false);
+  target.subject = 'Fixture';
+  assert.deepEqual((await confirm()).data, { issueId: 17, deleted: true });
 });

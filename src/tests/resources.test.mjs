@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from '../cli/main.mjs';
-import { loadTool } from '../core/registry.mjs';
+import { actionContract, loadTool } from '../core/registry.mjs';
 
 test('all 10 portable snapshots have declared local references and no copied private installation paths',()=>{
   const root=path.join(projectRoot,'src/tools');
@@ -44,7 +44,7 @@ test('all 10 portable snapshots have declared local references and no copied pri
       }
     }
   }
-  assert.equal(resources,57);
+  assert.equal(resources,60);
 });
 
 test('bundled action guidance uses the CLI instead of direct script invocation',()=>{
@@ -52,11 +52,14 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   const redmine=text('src/tools/redmine/SKILL.md');
   const definition=loadTool(path.join(projectRoot,'src/tools/redmine')).definition;
   for(const action of Object.keys(definition.actions)) assert(redmine.includes(`\`${action}\``),action);
-  for (const path of ['references/issue-reply.md','references/test-plan.md','references/textile.md','references/test-plan-template.md']) assert(definition.resources.includes(path),path);
+  for (const [entry, { resource }] of Object.entries(definition.entries)) {
+    assert.equal(resource, `references/${entry}.md`);
+  }
+  for (const path of ['references/textile.md','references/create-plan-template.md']) assert(definition.resources.includes(path),path);
   assert.match(redmine,/toolkit resource redmine references\/issue-writes\.md/);
   assert.doesNotMatch(redmine,/toolkit run redmine issue-create --input/);
   const writes=text('src/tools/redmine/references/issue-writes.md');
-  for(const name of ['issue-create','issue-update','issue-reply']) {
+  for(const name of ['create','update','delete']) {
     assert(writes.includes(`toolkit run redmine ${name} --input`));
   }
   assert.match(writes,/失败、超时或结果不明时先查询远端/);
@@ -96,7 +99,9 @@ test('literal toolkit calls in bundled guidance point to current modules, resour
           if(command==='skill') assert(definition.skill,`${file}: ${call}`);
           if(command==='skill' && arg) assert(Object.hasOwn(definition.entries ?? {},arg),`${file}: ${call}`);
           if(command==='resource' && arg) assert(definition.resources.includes(arg),`${file}: ${call}`);
-          if((command==='run' || command==='info') && arg) assert(Object.hasOwn(definition.actions,arg),`${file}: ${call}`);
+          if((command==='run' || command==='info') && arg) {
+            assert.doesNotThrow(() => actionContract(definition, arg), `${file}: ${call}`);
+          }
         }
       }
     }
@@ -143,7 +148,7 @@ test('generic review, test-plan and work-summary guidance do not hard-code proje
   assert(review.includes('toolkit run gitlab mr-snapshot'));
   assert(review.includes('toolkit resource mr references/review/references/comment-publishing.md'));
   assert(!review.includes('toolkit run mr publish'));
-  const template=guide('src/tools/redmine/references/test-plan-template.md');
+  const template=guide('src/tools/redmine/references/create-plan-template.md');
   assert(!template.includes('MeterSphere'));
   assert(template.includes('尚未确认的阈值标记待确认'));
   const summary=guide('src/tools/personal-work/references/summary/guide.md');

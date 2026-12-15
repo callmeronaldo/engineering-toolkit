@@ -31,8 +31,33 @@ export function loadTool(directory) {
   }
   check(object(definition.actions), 'INVALID', `${id}: actions must be an object`);
   check(definition.resources.length > 0 || Object.keys(definition.actions).length > 0, 'INVALID', `${id}: declare at least one resource or action`);
+  const contracts = [];
+  const aliases = new Set(Object.keys(definition.actions));
   for (const [name, action] of Object.entries(definition.actions)) {
     check(idPattern.test(name), 'INVALID', `${id}: invalid action name`);
+    check(object(action), 'INVALID', `${id}.${name}: invalid action`);
+    if (!Object.hasOwn(action, 'variants')) {
+      contracts.push([name, action]);
+      continue;
+    }
+    const { variants, ...base } = action;
+    check(object(variants) && Object.keys(variants).length > 0, 'INVALID', `${id}.${name}: expected resource variants`);
+    contracts.push([name, base]);
+    for (const [resource, variant] of Object.entries(variants)) {
+      check(idPattern.test(resource), 'INVALID', `${id}.${name}: invalid resource`);
+      keys(variant, ['legacy', 'args', 'parameters', 'output', 'timeoutMs', 'effect', 'environment'], `${name}.${resource}`);
+      check(variant.effect === undefined || (base.effect === 'remote-write' && variant.effect === 'local-write'),
+        'INVALID', `${name}.${resource}: invalid effect override`);
+      check(object(variant.parameters) && !Object.hasOwn(variant.parameters, 'resource') && Array.isArray(variant.args),
+        'INVALID', `${name}.${resource}: expected args and parameters without reserved resource key`);
+      if (variant.legacy !== undefined) {
+        check(typeof variant.legacy === 'string' && idPattern.test(variant.legacy) && !aliases.has(variant.legacy), 'INVALID', 'Invalid or duplicate legacy action');
+        aliases.add(variant.legacy);
+      }
+      contracts.push([`${name}.${resource}`, variantContract(action, variant)]);
+    }
+  }
+  for (const [name, action] of contracts) {
     keys(action, ['description', 'program', 'script', 'args', 'parameters', 'effect', 'output', 'exitCodes', 'commands', 'environment', 'timeoutMs'], `${id}.${name}`);
     check(typeof action.description === 'string' && action.description.trim(), 'INVALID', `${id}.${name}: description required`);
     check(typeof action.program === 'string' && /^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(action.program), 'INVALID', 'program must be a PATH executable name');
@@ -174,6 +199,29 @@ export function requiredSources(view, tool) {
   for (const id of tool.definition.requires) visit(id);
   return sources;
 }
+function variantContract(action, variant) {
+  const { variants, ...base } = action;
+  const { legacy, ...contract } = variant;
+  return { ...base, ...contract };
+}
+
+// Resource selection happens before validation, file hashing and confirmation, never in a subprocess.
+export function actionContract(definition, name, resource) {
+  const { actions } = definition;
+  if (Object.hasOwn(actions, name)) {
+    const action = actions[name];
+    if (!action.variants || resource === undefined) return action;
+    check(typeof resource === 'string' && Object.hasOwn(action.variants, resource), 'INPUT', `Unknown resource for ${name}`);
+    return variantContract(action, action.variants[resource]);
+  }
+  for (const [verb, action] of Object.entries(actions)) {
+    for (const [key, variant] of Object.entries(action.variants ?? {})) {
+      if (name === variant.legacy || name === `${verb}.${key}`) return variantContract(action, variant);
+    }
+  }
+  check(false, 'ACTION', `Unknown action ${definition.id}.${name}`);
+}
+
 export function actionDependencies(action) {
   return [action.program, ...action.commands].filter((name, index, all) => all.indexOf(name) === index && !executable(name))
     .map(name => `command:${name}`).concat(action.environment.filter(name => !process.env[name]).map(name => `environment:${name}`));

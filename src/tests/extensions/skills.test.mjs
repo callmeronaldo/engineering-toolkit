@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { projectRoot } from '../../cli/main.mjs';
 
 const parent = path.join(projectRoot, '.local', 'tests');
+const bundledSkills = 28;
 fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
 
 async function fixture(t) {
@@ -58,7 +59,7 @@ async function fixture(t) {
 test('native proxies load updated built-in instructions and block disabled modules', async t => {
   const f = await fixture(t);
   const paths = await f.discover();
-  assert.equal(paths.length, 25);
+  assert.equal(paths.length, bundledSkills);
   for (const file of paths) {
     const proxy = fs.readFileSync(file, 'utf8');
     assert.match(proxy, /^disable-model-invocation: true$/m);
@@ -102,7 +103,7 @@ test('native proxies load updated built-in instructions and block disabled modul
   assert(f.warnings.some(message => message.includes('UNAVAILABLE')));
   f.cli('disable', 'plan-review');
   const refreshed = await f.discover();
-  assert.equal(refreshed.length, 20);
+  assert.equal(refreshed.length, paths.length - 5);
   assert(!refreshed.some(file => file.includes('toolkit-plan-review')));
   assert(!refreshed.some(file => file.includes('toolkit-code')));
   const original = f.pi.exec;
@@ -223,7 +224,7 @@ test('colliding module and child names remain distinct, and external changes fai
   f.cli('add', folder);
   f.cli('enable', 'code-review', '--trust', f.cli('info', 'code-review', '--json').digest);
   const paths = await f.discover();
-  assert.equal(paths.length, 26);
+  assert.equal(paths.length, bundledSkills + 1);
   const child = 'toolkit-code-review-a168e10e75da'; // Existing shortcut when code-review owns the unsuffixed name.
   assert(paths.some(file => path.basename(path.dirname(file)) === child));
   const selected = await f.handlers.get('input')({ source: 'interactive', text: `/skill:${child} task` }, f.ctx);
@@ -275,7 +276,7 @@ test('state selection fails closed and does not intercept another skill with the
   assert(f.warnings.some(message => message.includes('state is not initialized')));
   fs.mkdirSync(path.join(f.root, '.local'));
   fs.copyFileSync(f.state, path.join(f.root, '.local/toolkit-state.json'));
-  assert.equal((await f.discover()).length, 25);
+  assert.equal((await f.discover()).length, bundledSkills);
   const config = path.join(f.root, '.local/pi-adapter.json');
   fs.writeFileSync(config, 'fixture-secret');
   assert.deepEqual(await f.discover(), []);
@@ -286,7 +287,7 @@ test('state selection fails closed and does not intercept another skill with the
   assert(!fs.existsSync(process.env.TOOLKIT_STATE));
   delete process.env.TOOLKIT_STATE;
   const paths = await f.discover();
-  assert.equal(paths.length, 25);
+  assert.equal(paths.length, bundledSkills);
   f.setCommands([{ name: 'skill:toolkit-code', source: 'skill', sourceInfo: { path: path.join(f.root, 'other/SKILL.md') } }]);
   const result = await f.handlers.get('input')({ source: 'rpc', text: '/skill:toolkit-code review' }, f.ctx);
   assert.equal(result.action, 'continue');
@@ -322,7 +323,7 @@ test('long module IDs remain selectable and tools without skills are omitted', a
   assert(!text.stdout.includes('action-only'));
   assert.deepEqual(fs.readFileSync(f.state), stateBefore);
   const paths = await f.discover();
-  assert.equal(paths.length, 26);
+  assert.equal(paths.length, bundledSkills + 1);
   const file = paths.find(item => fs.readFileSync(item, 'utf8').includes(`Engineering toolkit: ${id}`));
   const name = fs.readFileSync(file, 'utf8').match(/^name: (.+)$/m)[1];
   assert.equal(name.length, 64);
@@ -331,7 +332,7 @@ test('long module IDs remain selectable and tools without skills are omitted', a
   assert.equal(result.action, 'transform');
   assert(result.text.includes('# External fixture'));
   fs.writeFileSync(path.join(actionOnly, 'tool.json'), '{broken');
-  assert.equal((await f.discover()).length, 26);
+  assert.equal((await f.discover()).length, bundledSkills + 1);
   assert(f.warnings.some(message => message.includes('registry has diagnostics')));
 });
 
@@ -410,7 +411,10 @@ export default function(pi) {
   const listed = await request({ type: 'get_commands' });
   assert.equal(listed.success, true);
   const proxies = listed.data.commands.filter(command => command.name.startsWith('skill:toolkit-'));
-  assert.equal(proxies.length, 25);
+  assert.equal(proxies.length, bundledSkills);
+  for (const entry of ['create-task', 'create-bug', 'create-plan', 'analyze-issue', 'draft-reply']) {
+    assert(proxies.some(command => command.name === `skill:toolkit-redmine-${entry}`));
+  }
   assert(proxies.some(command => command.name === 'skill:toolkit-mr'));
   assert(proxies.some(command => command.name === 'skill:toolkit-mr-comments' && command.description.includes('MR Comments')));
   assert(proxies.every(command => command.source === 'skill'));
@@ -438,7 +442,7 @@ export default function(pi) {
   assert.equal(reset.success, true);
   const refreshed = await request({ type: 'get_commands' });
   const remaining = refreshed.data.commands.filter(command => command.name.startsWith('skill:toolkit-'));
-  assert.equal(remaining.length, 20);
+  assert.equal(remaining.length, proxies.length - 5);
   assert(!remaining.some(command => command.name.startsWith('skill:toolkit-mr')));
   assert(remaining.some(command => command.name === 'skill:toolkit-gitlab-query'));
   child.stdin.end();

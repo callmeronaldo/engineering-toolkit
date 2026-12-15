@@ -6,7 +6,7 @@
     },
     {
       "destination": "src/tools/api-test/SKILL.md",
-      "candidateSha256": "6d206a65187419bf022ba35ef67a292dca2b2f492e8c84fa11f45b1b97046aca"
+      "candidateSha256": "57b7138c4f984a1142ea387037a27028825082df95dfb3bd796a93b8516b3658"
     },
     {
       "destination": "src/tools/code/references/cpp/evals/evals.json",
@@ -130,7 +130,7 @@
     },
     {
       "destination": "src/tools/redmine/SKILL.md",
-      "candidateSha256": "2d115cecc1b4f8ebb886aa8d4821db5e3e4409b77cdee1f1481e62719455a87a"
+      "candidateSha256": "9baeb89498f5759e3016c1ef9db31880e505f9460c488429b06bfcd3e4768d2f"
     },
     {
       "destination": "src/tools/redmine/attachments.js",
@@ -138,31 +138,47 @@
     },
     {
       "destination": "src/tools/redmine/cli.js",
-      "candidateSha256": "7ca311f44fd466bd17aac41f4fa47bcca0711fb9765ecdc40ee78152f02ecf35"
+      "candidateSha256": "da2c6c711caff945f8e85c1d1ca9e9feaddf69589778651d3af40fef39807005"
     },
     {
       "destination": "src/tools/redmine/client.js",
-      "candidateSha256": "f5a777a885f24e74e419f43d6ec9ab78d109cb74adaa2c066ec24e7734178276"
+      "candidateSha256": "93f9fe6cefb2b268e1edcfbbfb96bc5ae2db4d8c778275e13b48f03f9c42d146"
     },
     {
       "destination": "src/tools/redmine/issues.js",
-      "candidateSha256": "b044e5221106f4c882785ab8ac4685ec957ab836469cfba30b7fce312c2e0e93"
+      "candidateSha256": "fe18bdf7b0428c7954c98f324730c0bc9f06798af51347fef9984d4f5d27a52a"
     },
     {
       "destination": "src/tools/redmine/projects.js",
       "candidateSha256": "dd11f4417ff32e0e0a1321ba76a29a908a0cbad8a0e1402adf1e5803156fb400"
     },
     {
-      "destination": "src/tools/redmine/references/issue-reply.md",
-      "candidateSha256": "199395bc315ddd8bb96d757c55e08b1f1b4aa642605a98d0f52077b7dc4fa09d"
+      "destination": "src/tools/redmine/references/create-bug.md",
+      "candidateSha256": "e9c8f416739c1699c943b7dcfd8b8cd8b708f2b2a0ef859db7322bffd86c84a5"
     },
     {
-      "destination": "src/tools/redmine/references/test-plan-template.md",
+      "destination": "src/tools/redmine/references/create-task.md",
+      "candidateSha256": "3625dfa7107d2520742c4c0a96daad85578a74de3b7b5da2093b22ba5a88240d"
+    },
+    {
+      "destination": "src/tools/redmine/references/analyze-issue.md",
+      "candidateSha256": "1399899a7fa4109dad491fd9bc8a926161beb001134a63ad4112b74f0192a496"
+    },
+    {
+      "destination": "src/tools/redmine/references/draft-reply.md",
+      "candidateSha256": "f2b537a43d26eb0f35a568db5fe54e6d666b5d6ac042126f3ce6b9475f52e2b9"
+    },
+    {
+      "destination": "src/tools/redmine/references/issue-writes.md",
+      "candidateSha256": "2145ed59443cd4a2a5c13fa2c71ceeee081fbae4940e63121526526b82e36856"
+    },
+    {
+      "destination": "src/tools/redmine/references/create-plan-template.md",
       "candidateSha256": "09eb90a29b79624ee4c62ec3ee121b5d1aa77c3b49e5db3d05ac95832d89f363"
     },
     {
-      "destination": "src/tools/redmine/references/test-plan.md",
-      "candidateSha256": "65bd9844d1a28c9842d272ffb80f420522f40caf15f3aa3604f6a33ac12d5894"
+      "destination": "src/tools/redmine/references/create-plan.md",
+      "candidateSha256": "95693b684bc8840908a623363694c466b9dc4e2a66d45e5c1118d163abf7cb21"
     },
     {
       "destination": "src/tools/redmine/references/textile.md",
@@ -170,7 +186,7 @@
     },
     {
       "destination": "src/tools/redmine/reports.js",
-      "candidateSha256": "b7a5b4a2f31e87089cfaef4cd54a8a54e66061e88acd85aa9d65467ef7c904e2"
+      "candidateSha256": "b9093f3887b5deb1a2e43e21be45236beae40d118eb83db299f9fead5d5cdfa5"
     },
     {
       "destination": "src/tools/redmine/users.js",
@@ -206,7 +222,7 @@
     },
     {
       "destination": "src/tools/skill-maintenance/references/migration-map.md",
-      "candidateSha256": "565f5c015b0c2077b35c11c28ad4354c31f13bb9f3223755f821e646315a1542"
+      "candidateSha256": "3d44f9918747780c67e895bb701b8ed7150fb85645c0b68196a8da851dd225a7"
     },
     {
       "destination": "src/tools/skill-maintenance/scripts/new.sh",
