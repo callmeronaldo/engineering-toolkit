@@ -9,13 +9,13 @@
 - Redmine：toolkit info redmine create.activity-archive。配置 instance（稳定匿名实例标识）、projectIds、userIds、includeText。枚举授权项目全部状态的工单、本人历史经办和 Journal、工时；不限制日期，复用 Redmine GET client。项目须显式允许枚举工单及 Journal，不得无差别扫描组织。只保存本人相关工单、本人非私密 Journal 与涉及本人的非私密转派记录。
 - GitLab：toolkit info gitlab history-export。配置 instance、host（明确 glab 主机名）、projectIds、userIds、authorEmails、includeText。通过现有 glab 认证执行 GET，逐页取全状态 MR、Issue、Discussion 及可见 refs 的 commits，按明确身份保留活动。author email 只提供归属候选，不能证明独立贡献。已删除 refs、权限缺失、历史事件保留限制无法恢复；暂不收集完整 diff 或 Events。
 - Pi：toolkit info personal-work pi-history-export。配置 instance、roots（明确授权会话根目录）、projectRoots（工作目录白名单，绝对路径）、includeText、includeToolText（默认 false）。递归解析 JSONL，保存 Session/Entry/parentId 及全部可解析分支，保留未知时间，不按修改时间筛选。工具参数与非文本内容不复制；工具结果文本须单独批准。
-- DingTalk：toolkit info personal-work dingtalk-history-export。仅支持已授权、可直接读取的 JSON/JSONL 导出文件。配置 instance、conversationIds（字符串白名单）、files（path、format、可选 recordsKey、fields 映射 conversation/sender/text，及可选 id/timestamp/replyTo/type）、includeText。禁止读取加密缓存、提取密钥、绕过认证或导出其他人的私人通信。未知格式报告缺口，另行评估官方导出。
+- DingTalk：由本机独立采集器负责授权范围、读取、解析、脱敏及持久化；Toolkit 不提供钉钉采集动作，也不解析客户端或原始导出格式。本机采集器生成符合[统一活动归档契约](activity-archive.md)的标准 JSONL；使用通用 history-index 进行校验与合并。
 
-各来源可按项目或根目录分片，覆盖全部批准范围，时间不是筛选依据。采集动作只输出计数、状态和文件路径；JSONL 文件包含 Activity 与最终 manifest。中断时未写 manifest 的文件视为不完整，保留作排查，使用新输出路径重新执行对应分片。当前不自动续跑分页或增量同步，不覆盖历史快照。
+各来源可按项目或根目录分片，覆盖全部批准范围，时间不是筛选依据。采集动作只输出计数、状态和文件路径，具体范围、限制与失败详情保留在私有 manifest；JSONL 文件包含 Activity 与最终 manifest。中断时未写 manifest 的文件视为不完整，保留作排查，使用新输出路径重新执行对应分片。当前不自动续跑分页或增量同步，不覆盖历史快照。
 
 ## 2. 统一索引
 
-toolkit info personal-work history-index；配置 instance、archives（绝对 JSONL 路径列表）。检查每个记录的稳定 ID 和 revision，按 ID + revision 精确去重，保留不同版本。无有效 manifest 或源覆盖不完整时生成部分索引并明确失败，不得将其当作全历史。
+toolkit info personal-work history-index；配置 instance、archives（绝对 JSONL 路径列表）。检查每个记录的稳定 ID 和 revision，按 ID + revision 精确去重，保留不同版本。结构、校验和、来源、数量或授权会话范围不一致时排除整份源归档（保留原文件），结果明确失败；若归档有效但 manifest 报告部分覆盖，则保留其有效记录，索引仍标记不完整。索引 manifest 保存各有效源的原始范围与覆盖报告，索引结果不能替代原始归档作为下一次输入。
 
 每行含 source/source_instance_id/entity_type/entity_id、activity_id/revision、project_ref、actor_id、occurred_at、refs、payload、omissions。manifest 含范围、记录数、失败和限制；complete 仅代表本次声明范围内的采集步骤无已知失败，不证明服务器所有历史仍可访问。不同源同一活动只作关联，不删除。未分类或未知时间的记录保留。
 

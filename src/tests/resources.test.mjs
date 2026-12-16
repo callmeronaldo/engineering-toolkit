@@ -46,7 +46,7 @@ test('all 10 portable snapshots have declared local references and no copied pri
       }
     }
   }
-  assert.equal(resources,64);
+  assert.equal(resources,65);
 });
 
 test('bundled action guidance uses the CLI instead of direct script invocation',()=>{

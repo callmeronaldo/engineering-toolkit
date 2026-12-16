@@ -90,4 +90,4 @@ node --test 'src/tests/**/*.test.mjs'
 
 ## 全历史个人研发活动采集
 
-使用 `toolkit skill personal-work history` 获取指引。Redmine 使用 `create` 的 `activity-archive` 资源；GitLab、Pi、DingTalk 和统一索引使用各自的归档动作。采集不调用模型，不按近期筛选，输出保留覆盖限制和失败报告。
+使用 `toolkit skill personal-work history` 获取指引。Redmine 使用 `create` 的 `activity-archive` 资源；GitLab、Pi 使用各自的归档动作。DingTalk 由本机独立采集器按标准 Activity Archive v1 契约生成归档，仅通过通用索引校验合并，Toolkit 不负责其数据采集。采集不调用模型，不按近期筛选，输出保留覆盖限制和失败报告。

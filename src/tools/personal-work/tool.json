@@ -26,7 +26,8 @@
     "scripts/pi-activity.py",
     "scripts/merged-stats.mjs",
     "references/history.md",
-    "scripts/history-export.mjs"
+    "scripts/history-export.mjs",
+    "references/activity-archive.md"
   ],
   "requires": [],
   "manualOnly": false,
@@ -176,37 +177,8 @@
         "0": "complete"
       }
     },
-    "dingtalk-history-export": {
-      "description": "Import authorized DingTalk JSON or JSONL exports into a private archive",
-      "program": "node",
-      "script": "scripts/history-export.mjs",
-      "args": [
-        "dingtalk"
-      ],
-      "parameters": {
-        "config": {
-          "type": "string",
-          "required": true,
-          "flag": "--config",
-          "file": true
-        },
-        "output": {
-          "type": "string",
-          "required": true,
-          "flag": "--output"
-        }
-      },
-      "effect": "local-write",
-      "output": "json",
-      "commands": [],
-      "environment": [],
-      "timeoutMs": 3600000,
-      "exitCodes": {
-        "0": "complete"
-      }
-    },
     "history-index": {
-      "description": "Validate and combine history archives by stable activity ID and revision without semantic filtering",
+      "description": "Validate and combine normalized source archives, including external producers, by activity ID and revision",
       "program": "node",
       "script": "scripts/history-export.mjs",
       "args": [

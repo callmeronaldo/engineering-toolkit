@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { parseArgs } from 'node:util';
-import { requireStrings, requireIdentity, digest, record, textField, outputArchive, finish, main } from '../../../core/activity-archive.mjs';
+import { createHash } from 'node:crypto';
+import { requireStrings, requireIdentity, digest, record, textField, outputArchive, finish, main, validateActivity, validateManifest } from '../../../core/activity-archive.mjs';
 
 const mode = process.argv.splice(2, 1)[0];
 const inside = (root, file) => { const r = path.relative(root, file); return r === '' || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
@@ -82,81 +82,73 @@ async function pi(cfg, output) {
             tool_calls: toolCalls, tool_name: message.toolName ?? null, tool_call_id: message.toolCallId ?? null,
             is_error: message.isError ?? null }, omissions }));
       }
-      if (!header && lineNo === 0) archive.fail('empty-session-file', digest(file));
+      if (!header) archive.fail('missing-or-empty-session-header', digest(file));
     } catch { archive.fail('session-read-failed', digest(file)); }
   }
   finish(archive);
 }
-async function dingtalk(cfg, output) {
-  const instance = requireIdentity(cfg.instance), conversations = requireStrings(cfg.conversationIds, 'conversationIds');
-  if (!Array.isArray(cfg.files) || !cfg.files.length) throw new Error('explicit files required');
-  const includeText = cfg.includeText === true;
-  const entries = cfg.files.map(f => {
-    if (!f || !['json','jsonl'].includes(f.format) || !f.fields || typeof f.fields !== 'object') throw new Error('invalid export mapping');
-    for (const k of ['conversation','sender','text']) if (typeof f.fields[k] !== 'string') throw new Error('missing export field mapping');
-    return { ...f, file: filePath(f.path) };
-  });
-  const archive = outputArchive(output, 'dingtalk', instance, { conversations: [...conversations], files: entries.length, includeText },
-    ['authorized-existing-json-or-jsonl-exports-only', 'no-native-cache-or-encryption-bypass', 'attachments-not-downloaded', 'export-completeness-not-verifiable']);
-  for (const f of entries) {
-    let lineNo = 0;
-    function add(row) {
-      lineNo++;
-      if (!row || typeof row !== 'object' || Array.isArray(row)) { archive.fail('invalid-message', lineNo); return; }
-      const get = key => typeof f.fields[key] === 'string' ? row[f.fields[key]] : undefined;
-      const conversation = get('conversation');
-      if (conversation === undefined || conversation === null) { archive.fail('missing-conversation', lineNo); return; }
-      if (!conversations.has(String(conversation))) return;
-      const sender = get('sender'), timestamp = get('timestamp'), supplied = get('id'), omissions = [];
-      if (supplied === undefined || supplied === null || supplied === '') omissions.push('message-id:derived');
-      const id = supplied === undefined || supplied === null || supplied === '' ? 'derived-' + digest([conversation,sender,timestamp,get('text'),get('replyTo')]) : String(supplied);
-      archive.add(record('dingtalk', instance, 'message', String(conversation) + ':' + id, { project_ref: String(conversation),
-        actor_id: sender == null ? null : String(sender), occurred_at: timestamp ?? null,
-        refs: get('replyTo') == null ? [] : ['dingtalk:message:' + conversation + ':' + get('replyTo')],
-        payload: { text: textField(get('text'), includeText, omissions, 'text'), message_type: get('type') ?? null }, omissions }));
-    }
-    try {
-      if (f.format === 'jsonl') {
-        for await (const line of lines(f.file)) {
-          if (!line.trim()) continue;
-          let row; try { row = JSON.parse(line); } catch { lineNo++; archive.fail('invalid-jsonl-message', lineNo); continue; }
-          add(row);
-        }
-      } else {
-        const doc = JSON.parse(fs.readFileSync(f.file, 'utf8')), rows = f.recordsKey ? doc[f.recordsKey] : doc;
-        if (!Array.isArray(rows)) throw new Error('invalid export array');
-        for (const row of rows) add(row);
-      }
-    } catch { archive.fail('export-read-failed', digest(f.file)); }
-  }
-  finish(archive);
-}
+// Accept normalized source archives only. The external producer owns source-specific collection.
 async function index(cfg, output) {
   const instance = requireIdentity(cfg.instance);
   const inputs = [...requireStrings(cfg.archives, 'archives')].map(filePath);
-  const archive = outputArchive(output, 'index', instance, { archives: inputs.length },
-    ['exact-id-and-revision-deduplication-only', 'different-revisions-retained', 'semantic-classification-not-performed']);
-  for (const file of inputs) {
-    let manifest, count = 0, lastWasManifest = false;
-    try {
-      for await (const line of lines(file)) {
-        if (!line.trim()) continue;
-        const row = JSON.parse(line);
-        if (manifest) throw new Error('record after manifest');
-        if (row.kind === 'manifest') { manifest = row; lastWasManifest = true; continue; }
-        if (row.kind !== 'activity' || row.schema_version !== 1 || typeof row.activity_id !== 'string' || typeof row.revision !== 'string') throw new Error('invalid activity');
-        const { revision, ...body } = row;
-        if (digest(body) !== revision || digest([row.source,row.source_instance_id,row.entity_type,String(row.entity_id)]) !== row.activity_id) throw new Error('invalid record checksum');
-        count++; archive.add(row);
+  const sourceCoverage = [];
+  const archive = outputArchive(output, 'index', instance, { archives: inputs.length, sources: sourceCoverage },
+    ['exact-id-and-revision-deduplication-only', 'different-revisions-retained', 'semantic-classification-not-performed',
+      'source-completeness-is-reported-not-independently-proven', 'invalid-source-archives-excluded']);
+  let staging;
+  try {
+    // Stage one archive at a time to keep memory bounded by IDs and scope, not message bodies.
+    // A rejected source cannot contaminate the merged output.
+    staging = fs.mkdtempSync(path.join(path.dirname(path.resolve(output)), '.history-index-'));
+    for (const file of inputs) {
+      const locator = digest(file), staged = path.join(staging, 'source.jsonl');
+      let manifest, fd, count = 0, lineNo = 0;
+      const identities = new Set(), conversations = new Set(), seen = new Set();
+      const sourceHash = createHash('sha256');
+      try {
+        fd = fs.openSync(staged, 'wx', 0o600);
+        for await (const line of lines(file)) {
+          lineNo++;
+          sourceHash.update(line + '\n', 'utf8');
+          if (!line.trim()) continue;
+          if (manifest) throw new Error('Record after manifest');
+          const row = JSON.parse(line);
+          if (row?.kind === 'manifest') { manifest = row; continue; }
+          validateActivity(row);
+          const key = row.activity_id + ':' + row.revision;
+          if (seen.has(key)) throw new Error('Duplicate revision within source archive');
+          seen.add(key);
+          identities.add(JSON.stringify([row.source,row.source_instance_id]));
+          if (row.source === 'dingtalk') conversations.add(row.payload.conversation_id);
+          fs.writeFileSync(fd, JSON.stringify(row) + '\n', 'utf8');
+          count++;
+        }
+        validateManifest(manifest, { records: count, identities, conversations });
+        fs.closeSync(fd); fd = undefined;
+        sourceCoverage.push({ input_ref: locator, normalized_input_sha256: sourceHash.digest('hex'),
+          source: manifest.source, source_instance_id: manifest.source_instance_id,
+          scope: manifest.scope, records: count, complete: manifest.complete, limitations: manifest.limitations,
+          errors: manifest.errors, exact_duplicates: manifest.exact_duplicates });
+        if (!manifest.complete) archive.fail('incomplete-source-archive', locator);
+        for await (const line of lines(staged)) {
+          if (line.trim()) archive.add(JSON.parse(line));
+        }
+      } catch {
+        archive.fail('source-archive-invalid', { input_ref: locator, line: lineNo });
+      } finally {
+        if (fd !== undefined) fs.closeSync(fd);
+        fs.rmSync(staged, { force: true });
       }
-      if (!lastWasManifest || manifest.records !== count || manifest.complete !== true) archive.fail('incomplete-source-archive', digest(file));
-    } catch { archive.fail('source-archive-invalid', digest(file)); }
+    }
+  } catch {
+    archive.fail('index-staging-failed');
+  } finally {
+    if (staging) fs.rmSync(staging, { recursive: true, force: true });
   }
   finish(archive);
 }
 await main(async (cfg, output) => {
   if (mode === 'pi') return pi(cfg, output);
-  if (mode === 'dingtalk') return dingtalk(cfg, output);
   if (mode === 'index') return index(cfg, output);
   throw new Error('invalid mode');
 });

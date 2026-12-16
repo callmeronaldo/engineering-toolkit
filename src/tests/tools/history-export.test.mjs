@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import http from 'node:http';
 import { once } from 'node:events';
 import { projectRoot } from '../../cli/main.mjs';
+import { record, digest } from '../../core/activity-archive.mjs';
 const exec = promisify(execFile);
 const local = path.join(projectRoot,'src/tools/personal-work/scripts/history-export.mjs');
 const redmine = path.join(projectRoot,'src/tools/redmine/cli.js');
@@ -50,15 +51,58 @@ test('Pi traverses old and nested branches, preserves unknown dates, and index d
   assert.equal(partial.summary.complete,false);
   const mixed=await f.run(local,['index'],{instance:'local',archives:[partial.output]},'mixed');
   assert.equal(mixed.summary.complete,false);
+  assert.equal(mixed.summary.records,4);
 });
-test('DingTalk import is explicitly mapped and conversation scoped',async t=>{
-  const f=fixture(t), file=f.write('export.json',[{id:1,group:'work',from:'self',body:'old'},
-    {id:2,group:'private',from:'self',body:'excluded'},{group:'work',from:'self',body:'no date'}]);
-  const result=await f.run(local,['dingtalk'],{instance:'local',conversationIds:['work'],includeText:true,
-    files:[{path:file,format:'json',fields:{id:'id',conversation:'group',sender:'from',text:'body'}}]},'ding');
-  assert.equal(result.summary.complete,true);assert.equal(result.summary.records,2);
-  assert(!JSON.stringify(result.rows).includes('excluded'));
-  assert(result.rows.some(r=>r.omissions?.includes('message-id:derived')));
+test('External DingTalk archives preserve message identity, reply links, unknown times and revisions', async t => {
+  const f=fixture(t);
+  const message=(conversation,id,text,reply=null)=>record('dingtalk','work','message',JSON.stringify([conversation,id]),{
+    project_ref:null,actor_id:'example-user',occurred_at:null,
+    refs:reply===null?[]:['dingtalk:message:'+JSON.stringify([conversation,reply])],
+    payload:{conversation_id:conversation,message_id:id,message_type:'text',text,reply_to_message_id:reply},omissions:[]});
+  const a=message('group:a','1','first'), b=message('group:a','2','reply','1'), c=message('group:b','1','same message id'),
+    revision=message('group:a','1','edited');
+  function writeArchive(name,rows,options={}) {
+    const file=path.join(f.dir,name+'.jsonl');
+    const manifest={schema_version:1,kind:'manifest',source:'dingtalk',source_instance_id:'work',
+      scope:{conversationIds:['group:a','group:b']},complete:true,records:rows.length,exact_duplicates:0,
+      errors:[],limitations:['authorized-conversations-only'],credential_filter:'external-producer-not-a-disclosure-approval',...options};
+    fs.writeFileSync(file,[...rows,manifest].map(JSON.stringify).join('\n')+'\n',{mode:0o600});
+    return file;
+  }
+  const first=writeArchive('first',[a,b,c]),second=writeArchive('second',[a,revision]);
+  const combined=await f.run(local,['index'],{instance:'local',archives:[first,second]},'combined');
+  assert.equal(combined.summary.complete,true);
+  assert.equal(combined.summary.records,4);
+  assert.equal(combined.summary.exact_duplicates,1);
+  assert.equal(combined.rows.filter(r=>r.activity_id===a.activity_id).length,2);
+  assert.notEqual(a.activity_id,c.activity_id);
+  assert.equal(combined.rows.at(-1).scope.sources.length,2);
+  assert.deepEqual(combined.rows.find(r=>r.activity_id===b.activity_id).refs,b.refs);
+  assert.equal(combined.rows.find(r=>r.activity_id===a.activity_id).occurred_at,null);
+  const rejected=[
+    writeArchive('wrong-count',[a],{records:2}),
+    writeArchive('wrong-source',[a],{source_instance_id:'other'}),
+    writeArchive('wrong-scope',[a],{scope:{conversationIds:['group:b']}}),
+    writeArchive('duplicate',[a,a]),
+    writeArchive('tampered',[{...a,actor_id:'other'}]),
+    writeArchive('wrong-version',[a],{schema_version:2}),
+    writeArchive('bad-reply',[record('dingtalk','work','message',b.entity_id,{project_ref:null,actor_id:null,occurred_at:null,refs:[],payload:b.payload,omissions:[]})])
+  ];
+  for (const [i,file] of rejected.entries()) {
+    const result=await f.run(local,['index'],{instance:'local',archives:[file]},'reject-'+i);
+    assert.equal(result.summary.complete,false,file);
+    assert.equal(result.summary.records,0,file);
+    assert.equal(result.rows.at(-1).errors[0].code,'source-archive-invalid');
+  }
+  const partial=writeArchive('partial',[a],{complete:false,errors:[{code:'source-unavailable'}]});
+  const result=await f.run(local,['index'],{instance:'local',archives:[partial]},'partial-index');
+  assert.equal(result.summary.complete,false);
+  assert.equal(result.summary.records,1);
+  assert.equal(result.rows.at(-1).scope.sources[0].errors[0].code,'source-unavailable');
+  const removed=await f.run(local,['dingtalk'],{},'removed');
+  assert.equal(removed.summary.complete,false);
+  assert.equal(removed.rows.length,0);
+  assert.equal(digest([a.source,a.source_instance_id,a.entity_type,a.entity_id]),a.activity_id);
 });
 test('Redmine all states include historical assignment, own journals and all visible time entries',async t=>{
   const f=fixture(t), requests=[];
