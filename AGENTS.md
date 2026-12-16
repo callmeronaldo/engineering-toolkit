@@ -65,6 +65,6 @@ git diff --cached --check
 ## Git 与交付
 
 - 功能开发和较大重构使用独立分支，如 `feat/redmine-workflows`。每个提交聚焦一个目的，包含相关实现、测试和契约变更。
-- **提交标题和正文一律使用英文**。标题采用 Conventional Commits 格式，如 `feat(redmine): add task and bug creation workflows`。
+- **提交标题和正文一律使用英文**。标题采用 Conventional Commits 格式，如 `feat(redmine): add task and bug creation workflows`。正文用列表分点说明修改内容，每点说明一处改动及其目的；每行不超过 79 个字符，超长时换行续写。
 - 只暂存本次任务相关内容。提交、合并、推送和改写历史分别按授权执行，不从前一步推断后续授权。强制推送须单独明确批准。
 - 交付时说明行为变化、兼容性影响、验证结果和未验证项。涉及 Git 操作时报告提交及推送状态。静态检查或模拟测试不能证明真实环境已验证通过。
