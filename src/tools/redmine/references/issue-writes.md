@@ -53,6 +53,12 @@ toolkit run redmine create --input issue.json --confirm <digest>
 
 创建成功的 JSON 在 `data.issue`，`data.issue_url` 为工单链接。使用 `data.issue.id` 回读 `issue` 核对实际工单。失败、超时或结果不明时先查询远端，避免重复创建。
 
+### 校验失败诊断
+
+HTTP 422 只报告可识别的字段名和常见校验提示，不输出原始响应。未显示详情不代表没有字段错误。用 `read.issue` 查看同类工单的自定义字段 ID、名称和填写状态（`[set]` 或 `[empty]`），不能据此推断必填性或复制字段值。若 `field_scope` 为 `project`，按下文区分可见字段和已知约束。核对失败结果及字段要求后再预览，不自动重试。
+
+仅核对已有工单的分类时，向 `read.issue` 传入 `classificationId`（来自该工单的可见分类字段 ID）。此时只返回该分类的短标签及工单、项目、跟踪类型和字段标识，不返回正文、历史或其他字段值。历史分类不代表当前的可选项，不能替代 `issue-fields` 校验。
+
 ### 项目自定义字段和目标版本
 
 ```bash
@@ -64,7 +70,12 @@ toolkit run redmine read --input options.json
 
 只查项目版本时用 `{"resource":"versions","projectId":123}`。从 `data.versions` 中核对 `status` 为 `open` 的版本。此查询不依赖自定义字段权限，不能据此认定必填字段已核实。
 
-`issue-fields` 返回 `data.custom_fields`（项目启用且适用该 tracker 的字段定义，含必填、默认值、可选值）和 `data.open_versions`。Bug 的 `data.recommended_fixed_version_id` 按名称以 `8.0:` 开头、状态 open、Due Date 最早的规则推荐，无日期排最后，无候选时为 null。选择实际匹配的版本，将明确的 ID 写入 `fixedVersionId`；创建时不重新自动选版本。查询需有 `/custom_fields.json` 权限，无权限或元数据不足时停止依赖该查询的创建步骤，不猜编号或绕过校验。
+`issue-fields` 返回 `data.custom_fields` 和 `data.open_versions`。按 `data.field_scope` 判断校验范围：
+
+- `tracker`：已按项目和跟踪类型筛选全局字段定义，校验必填、默认值、单多值及选项。
+- `project`：仅当全局字段接口返回 403 时使用。项目可见字段不一定适用于当前跟踪类型。核对项目、跟踪类型、字段 ID 和名称、已知约束及开放版本。缺少定义的约束由 Redmine 服务端校验。只填写用户确认或能从需求及同类工单核实的值，不猜字段 ID、类型或选项。项目、版本查询失败或字段不可见时停止。
+
+Bug 的 `data.recommended_fixed_version_id` 按名称以 `8.0:` 开头、状态 open、Due Date 最早的规则推荐，无日期排最后，无候选时为 null。选择实际匹配的版本，将明确的 ID 写入 `fixedVersionId`；创建时不重新自动选版本。自定义字段写入后自动回读核对。若提示已创建但核对失败，先按返回的工单号检查，不重复提交。
 
 `customFieldsFile` 使用 Redmine API 的字段数组，ID 必须来自本次查询（以下仅为格式示例）：
 

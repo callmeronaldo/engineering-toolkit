@@ -888,9 +888,12 @@ test('Redmine issue-create requires exact confirmation and returns a created iss
   const minimal=await preview();
   assert.equal((await confirm(minimal)).body.ok,true);
   assert.deepEqual(requests[1].body,{issue:{project_id:'1',subject:'minimal'}});
-  status=422; result={errors:['server-private-secret']};
+  status=422; result={errors:['server-private-secret', '分支名称 不能为空', "Assigned to can't be blank",
+    'Token private is invalid', 'Subject is invalid: private', {message:'private'}]};
   const rejected=await confirm(minimal);
-  assert.equal(rejected.body.ok,false); assert(!JSON.stringify(rejected).includes('server-private-secret'));
+  assert.equal(rejected.body.ok,false);
+  assert.match(rejected.body.stderr,/422 .*分支名称 不能为空; Assigned to can't be blank/);
+  assert.doesNotMatch(JSON.stringify(rejected),/private/);
   assert.equal(requests.length,3);
   status=201; result={issue:{}};
   const unknown=await confirm(minimal);
@@ -917,7 +920,7 @@ test('Redmine issue creation options and custom fields follow project and tracke
     {id:104,name:'8.0:Undated',status:'open'},
     {id:105,name:'9.0:Other',status:'open',due_date:'2026-01-01'},
   ];
-  let denyFields=false;
+  let fieldStatus=200, versionStatus=200, omitFields=false;
   const writes=[];
   const server=http.createServer(async (request,response)=>{
     let result;
@@ -925,12 +928,15 @@ test('Redmine issue creation options and custom fields follow project and tracke
     if(request.method==='POST' && url.pathname==='/redmine/issues.json') {
       let body=''; for await(const chunk of request) body+=chunk;
       writes.push(JSON.parse(body)); response.statusCode=201; result={issue:{id:77}};
+    } else if(request.method==='GET' && url.pathname==='/redmine/issues/77.json') {
+      result={issue:{id:77,custom_fields:omitFields ? [] : writes.at(-1).issue.custom_fields}};
     } else if(request.method==='GET' && url.pathname==='/redmine/projects/1.json' && url.searchParams.get('include')==='trackers,issue_custom_fields') {
-      result={project:{id:1,name:'ExampleApp',identifier:'example-app',trackers:[bug,task],issue_custom_fields:fields.slice(0,5).map(({id})=>({id}))}};
+      result={project:{id:1,name:'ExampleApp',identifier:'example-app',trackers:[bug,task],issue_custom_fields:fields.slice(0,5).map(({id,name})=>({id,name}))}};
     } else if(request.method==='GET' && url.pathname==='/redmine/custom_fields.json') {
-      if(denyFields) response.statusCode=403;
+      response.statusCode=fieldStatus;
       result={custom_fields:fields};
     } else if(request.method==='GET' && url.pathname==='/redmine/projects/1/versions.json') {
+      response.statusCode=versionStatus;
       result={versions};
     } else { response.statusCode=404; result={}; }
     response.setHeader('Content-Type','application/json'); response.end(JSON.stringify(result));
@@ -946,6 +952,7 @@ test('Redmine issue creation options and custom fields follow project and tracke
   }
   const options=await invoke('issue-create-options',{projectId:1,trackerId:2});
   assert.equal(options.ok,true);
+  assert.equal(options.data.field_scope,'tracker');
   assert.deepEqual(options.data.custom_fields,fields.slice(0,4));
   assert.deepEqual(options.data.open_versions.map(v=>v.id),[105,103,102,104]);
   assert.equal(options.data.recommended_fixed_version_id,103);
@@ -990,14 +997,35 @@ test('Redmine issue creation options and custom fields follow project and tracke
   assert.equal((await confirm(await preview(closed),closed)).ok,false);
   const both={...input,description:'conflict'};
   assert.equal((await confirm(await preview(both),both)).ok,false);
-  denyFields=true;
-  assert.equal((await lookup('11')).ok,false);
+  fieldStatus=500;
+  assert.equal((await confirm(plan)).ok,false);
+  fieldStatus=403;
+  const limited=await lookup('11');
+  assert.equal(limited.data.field_scope,'project');
+  assert.deepEqual(limited.data.custom_fields,[{id:11,name:'严重级别'}]);
+  versionStatus=403;
+  assert.equal((await confirm(plan)).ok,false);
+  versionStatus=200;
   const scoped=await invoke('read',{resource:'versions',projectId:1});
   assert.equal(scoped.ok,true);
   assert.deepEqual(Object.values(scoped.data.versions),versions);
-  assert.equal((await confirm(plan)).ok,false);
+  assert.equal((await confirm(await preview(closed),closed)).ok,false);
+  for(const invalid of [[{id:16,value:'other project'}],[customFields[0],customFields[0]]]) {
+    fs.writeFileSync(customFieldsFile,JSON.stringify(invalid));
+    assert.equal((await confirm(await preview())).ok,false);
+  }
+  fs.writeFileSync(customFieldsFile,JSON.stringify(customFields));
   assert.equal(writes.length,0);
-  denyFields=false;
+  assert.equal((await confirm(plan)).ok,true);
+  assert.deepEqual(writes[0].issue.custom_fields,customFields);
+  omitFields=true;
+  const mismatch=await confirm(plan);
+  assert.equal(mismatch.ok,false);
+  assert.match(mismatch.stderr,/Created issue #77.*custom field 11.*Do not submit again/);
+  assert.equal(writes.length,2);
+  writes.length=0;
+  omitFields=false;
+  fieldStatus=200;
   // A newly recommended version must not change the approved version ID.
   versions.push({id:106,name:'8.0:New',status:'open',due_date:'2026-01-01'});
   const created=await confirm(plan);

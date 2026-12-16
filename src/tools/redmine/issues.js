@@ -31,11 +31,18 @@ function formatIssueBlock(issue) {
 }
 
 function formatIssueDetailOutput(issue, maps = {}) {
-  const header = formatIssueBlock(issue);
+  const header = [formatIssueBlock(issue)];
+  if (issue.custom_fields?.length) {
+    header.push("## Custom fields", issue.custom_fields.map(({ id, name, value }) => {
+      // Issue responses lack field types. Do not print arbitrary field values.
+      const filled = [value].flat().some(item => item != null && String(item).trim());
+      return `- ${id} ${name}: ${filled ? "[set]" : "[empty]"}`;
+    }).join("\n"));
+  }
   const description = issue.description ? String(issue.description) : "";
   const attachments = formatAttachmentList(issue.attachments);
   const activity = formatIssueJournals(issue.journals, maps);
-  return [header, "## Description", description, "## Attachments", attachments, "## Activity", activity].join("\n\n");
+  return [...header, "## Description", description, "## Attachments", attachments, "## Activity", activity].join("\n\n");
 }
 
 function formatIssueJournals(journals, maps = {}) {
@@ -148,6 +155,21 @@ async function handleIssueSearch(args) {
 
 async function handleIssueGet(args) {
   requireArg(args, "issue_id");
+  if (args.classification_id !== undefined) {
+    const issue = await getIssueRecord(args.issue_id, false);
+    const field = issue.custom_fields?.find(item => item.id === Number(args.classification_id));
+    if (!field || !/(?:类型|分类|类别|\btype|\bcategory)$/iu.test(field.name) ||
+        /secret|token|key|password|密钥|密码|令牌|凭据/i.test(field.name)) {
+      throw new Error("Expected a visible issue classification field.");
+    }
+    const labels = [field.value].flat();
+    if (!labels.length || labels.length > 10 || labels.some(label => typeof label !== "string" ||
+        !/^[\p{L}\d][\p{L}\d ()（）/._-]{0,39}$/u.test(label) || /[a-z\d_-]{20}/i.test(label))) {
+      throw new Error("Expected short classification labels, not free text.");
+    }
+    return { issueId: issue.id, projectId: issue.project?.id, trackerId: issue.tracker?.id,
+      id: field.id, name: field.name, value: field.value };
+  }
   const response = await request("GET", `/issues/${args.issue_id}.json`, {
     query: { include: "journals,attachments" },
   });
@@ -219,21 +241,31 @@ async function handleIssueCreateOptions(args) {
   const tracker = project.trackers.find(item => item.id === Number(args.tracker_id));
   if (!tracker) throw new Error("Tracker is not enabled for the project.");
   const [fields, versions] = await Promise.all([
-    request("GET", "/custom_fields.json"),
+    request("GET", "/custom_fields.json").catch(error => {
+      // The global schema is admin-only; project members can still submit visible fields.
+      if (error.status === 403) return undefined;
+      throw error;
+    }),
     request("GET", `/projects/${args.project_id}/versions.json`),
   ]);
-  if (!Array.isArray(fields.custom_fields) || !Array.isArray(versions.versions)) {
+  const projectOnly = fields === undefined;
+  if (!Array.isArray(versions?.versions) || (!projectOnly && !Array.isArray(fields?.custom_fields))) {
     throw new Error("Incomplete custom field or version metadata.");
   }
   const enabled = new Set(project.issue_custom_fields.map(field => field.id));
-  const customFields = fields.custom_fields.filter(field => enabled.has(field.id) &&
-    field.trackers?.some(item => item.id === tracker.id));
+  const customFields = projectOnly
+    ? project.issue_custom_fields.filter(field => !field.trackers || field.trackers.some(item => item.id === tracker.id))
+    : fields.custom_fields.filter(field => enabled.has(field.id) && field.trackers?.some(item => item.id === tracker.id));
+  if (customFields.some(field => !Number.isSafeInteger(field.id) || field.id <= 0 || !field.name?.trim())) {
+    throw new Error("Incomplete custom field identifiers or names.");
+  }
   const openVersions = versions.versions.filter(version => version.status === "open");
   openVersions.sort((a, b) => (a.due_date || "9999-99-99").localeCompare(b.due_date || "9999-99-99") || a.id - b.id);
   const recommended = tracker.name === "Bug" && openVersions.find(version => version.name.trim().startsWith("8.0:"));
   return {
     project: { id: project.id, name: project.name, identifier: project.identifier },
     tracker,
+    field_scope: projectOnly ? "project" : "tracker",
     custom_fields: selectField(customFields, args.field),
     open_versions: openVersions,
     recommended_fixed_version_id: recommended?.id ?? null,
@@ -244,7 +276,8 @@ function readIssueInput(file) {
   return new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(file));
 }
 
-function validateCustomFields(submitted, fields, partial = false) {
+function validateCustomFields(submitted, options, partial = false) {
+  const fields = options.custom_fields;
   if (!Array.isArray(submitted)) throw new Error("Expected a custom fields JSON array.");
   const byId = new Map(fields.map(field => [field.id, field]));
   const values = new Map();
@@ -258,7 +291,8 @@ function validateCustomFields(submitted, fields, partial = false) {
     if (values.has(id)) throw new Error(`Duplicate custom field ID: ${id}.`);
     const field = byId.get(id);
     if (!field) throw new Error(`Custom field ${id} is not enabled for the project and tracker.`);
-    if (Boolean(field.multiple) !== Array.isArray(value)) {
+    const knownMultiplicity = options.field_scope === "tracker" || field.multiple !== undefined;
+    if (knownMultiplicity && Boolean(field.multiple) !== Array.isArray(value)) {
       throw new Error(`Custom field ${id} (${field.name}) has incorrect value multiplicity.`);
     }
     const choices = field.possible_values?.map(item => String(item.value)) || [];
@@ -315,7 +349,7 @@ async function readCustomFields(file, projectId, trackerId, versionId, partial =
     throw new Error("Expected a UTF-8 JSON custom fields file.");
   }
   const options = await handleIssueCreateOptions({ project_id: projectId, tracker_id: trackerId });
-  validateCustomFields(submitted, options.custom_fields, partial);
+  validateCustomFields(submitted, options, partial);
   if (versionId !== undefined && !options.open_versions.some(version => version.id === Number(versionId))) {
     throw new Error("Selected version is not open and available to the project.");
   }
@@ -337,7 +371,16 @@ async function handleIssueCreate(args) {
   if (!Number.isSafeInteger(response?.issue?.id) || response.issue.id <= 0) {
     throw new Error("Issue creation response has no valid issue ID; verify the remote result before retrying.");
   }
-  return { ...response, issue_url: new URL(`issues/${response.issue.id}`, ensureBaseUrl()).href };
+  const id = response.issue.id;
+  if (issue.custom_fields?.length) {
+    try {
+      const saved = await getIssueRecord(id, false);
+      verifyCustomFields(saved, issue.custom_fields);
+    } catch (error) {
+      throw new Error(`Created issue #${id}, but verification failed: ${error.message} Do not submit again.`);
+    }
+  }
+  return { ...response, issue_url: new URL(`issues/${id}`, ensureBaseUrl()).href };
 }
 
 async function getIssueRecord(id, journals) {
@@ -346,6 +389,16 @@ async function getIssueRecord(id, journals) {
     throw new Error("Issue response does not contain the expected issue or journals.");
   }
   return issue;
+}
+
+function verifyCustomFields(issue, fields) {
+  for (const { id, value } of fields) {
+    const actual = issue.custom_fields?.find(field => field.id === id)?.value;
+    const matched = Array.isArray(value)
+      ? Array.isArray(actual) && JSON.stringify(actual.map(String).sort()) === JSON.stringify([...value].sort())
+      : actual != null && !Array.isArray(actual) && String(actual) === value;
+    if (!matched) throw new Error(`Saved custom field ${id} did not match; verify the remote result before retrying.`);
+  }
 }
 
 async function updateIssue(args, changes) {
@@ -368,11 +421,7 @@ async function updateIssue(args, changes) {
     const actual = key === "parent_issue_id" ? issue.parent?.id : key.endsWith("_id") ? issue[key.slice(0, -3)]?.id : issue[key];
     if (actual == null || String(actual) !== value) throw new Error(`Updated ${key} did not match the requested value; verify the remote result before retrying.`);
   }
-  for (const { id: fieldId, value } of changes.custom_fields || []) {
-    const actual = issue.custom_fields?.find(field => field.id === fieldId)?.value;
-    const matched = Array.isArray(value) ? Array.isArray(actual) && JSON.stringify(actual.map(String).sort()) === JSON.stringify([...value].sort()) : actual != null && String(actual) === value;
-    if (!matched) throw new Error(`Updated custom field ${fieldId} did not match; verify the remote result before retrying.`);
-  }
+  verifyCustomFields(issue, changes.custom_fields || []);
   let journal;
   if (hasNotes) {
     const existing = new Set(before.journals.map(item => item.id));

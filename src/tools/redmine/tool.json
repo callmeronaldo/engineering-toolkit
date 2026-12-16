@@ -45,7 +45,10 @@
         "issue": {
           "legacy": "issue-get",
           "args": ["issue-get", "--no-cache"],
-          "parameters": {"issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1}},
+          "parameters": {
+            "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
+            "classificationId": {"type": "integer", "required": false, "flag": "--classification-id", "min": 1}
+          },
           "output": "text"
         },
         "issue-replies": {

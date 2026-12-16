@@ -13,7 +13,10 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'redmine-read-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const responses = {
-    '/issues/17.json': { issue: { id: 17, subject: 'Fixture', attachments: [{ id: 9, filename: 'image.png', content_type: 'image/png' }] } },
+    '/issues/17.json': { issue: { id: 17, subject: 'Fixture',
+      custom_fields: [{ id: 4, name: 'Component', value: ['private-value'] }, { id: 5, name: 'Branch', value: '' },
+        { id: 6, name: '测试类型', value: '功能测试' }, { id: 7, name: 'Token type', value: 'private-value' }],
+      attachments: [{ id: 9, filename: 'image.png', content_type: 'image/png' }] } },
     '/projects.json': { projects: [{ id: 1, identifier: 'demo' }], total_count: 1 },
     '/projects/demo/versions.json': { versions: [{ id: 2, name: 'Release' }] },
     '/issue_statuses.json': { issue_statuses: [{ id: 1, name: 'Open' }] },
@@ -49,7 +52,14 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
     const result = await cli('run', 'redmine', name, '--input', 'input.json');
     return JSON.parse(result.stdout).stdout;
   }
-  assert.match(await query('issue-get', { issueId: 17 }), /Fixture[\s\S]*image.png[\s\S]*ai_readable_image: true/);
+  const detail = await query('issue-get', { issueId: 17 });
+  assert.match(detail, /Fixture[\s\S]*image.png[\s\S]*ai_readable_image: true/);
+  assert.match(detail, /4 Component: \[set\]\n- 5 Branch: \[empty\]/);
+  assert.doesNotMatch(detail, /private-value|功能测试/);
+  const classify = classificationId => query('issue-get', { issueId: 17, classificationId });
+  assert.deepEqual(JSON.parse(await classify(6)), { issueId: 17, id: 6, name: '测试类型', value: '功能测试' });
+  await assert.rejects(classify(4));
+  await assert.rejects(classify(7));
   assert(requests.some(url => url.pathname === '/redmine/projects/demo/versions.json'));
   const issue = await query('issue-search', { q: 'term' });
   assert.match(issue, /Search hit/);
