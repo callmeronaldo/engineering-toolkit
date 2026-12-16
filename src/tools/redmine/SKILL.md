@@ -27,6 +27,7 @@ description: 创建 Redmine 任务单、根据现场反馈或巡检失败提 Bug
 | `read` | 工单、回复、关联、项目、版本、用户、Wiki、工时等 | 只读 |
 | `create` | `issue`、`reply`、`time-entry` | 创建工单、追加回复或登记工时 |
 | `create` | `attachment-file`、`issue-image-files` | 下载到指定本地路径，不上传 |
+| `create` | `activity-archive` | 按明确授权项目及身份采集全历史，写入本地归档 |
 | `update` | `issue` | 更新字段，可同时追加回复 |
 | `delete` | `issue` | 删除单张工单，不用于关闭或批量处理 |
 
@@ -46,6 +47,8 @@ toolkit run redmine read --input query.json --cwd <工作目录>
 期间查询指定 `userId`、`startDate` 和 `endDate`，日期格式为 YYYY-MM-DD，含首尾。回复与活动另给 `timezone`，如 `Asia/Shanghai`。仅文本活动查询允许省略结束日期。
 
 核对外层 `ok`、退出码、`complete` 及 `data` 或 `stdout`。期间证据另查 `data.coverage.complete`、`limitations` 和 `errors`，不能把部分结果、空结果或单页当作全集。失败时说明缺口，不据此补录工时。
+
+全历史采集使用 `toolkit info redmine create.activity-archive`，不限制日期，包含可见历史转派及非私密 Journal；仅按明确授权项目和身份执行。具体归档流程见 personal-work 的 history 入口。
 
 ## 写入边界
 

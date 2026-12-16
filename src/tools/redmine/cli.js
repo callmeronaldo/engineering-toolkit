@@ -37,6 +37,7 @@ Commands:
   issue-list
   activity-list
   activity-period
+  activity-archive
   reply-period
   wiki-search
   wiki-get
@@ -97,6 +98,10 @@ function formatOutput(result) {
 }
 
 const COMMANDS = {
+  "activity-archive": async args => {
+    const { exportHistory } = await import("./history-export.mjs");
+    await exportHistory(args.config, args.output);
+  },
   "project-list": projects.handleProjectList,
   "project-get": projects.handleProjectGet,
   "version-list": projects.listVersions,
