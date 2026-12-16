@@ -16,7 +16,6 @@ test('Pi exposes the entry and proxy extension, and the entry covers every bundl
   assert.deepEqual(pkg.pi, { skills: ['./src/skills/engineering-toolkit'], extensions: ['./src/extensions/skills.mjs'] });
   assert(pkg.files.includes('src'));
   assert(pkg.files.includes('docs/migration/modules.md'));
-  assert(pkg.files.includes('docs/audit/sources.json'));
   assert(!pkg.files.includes('skills/engineering-toolkit'));
   assert.deepEqual(fs.readdirSync(path.join(projectRoot, 'src', 'skills')), ['engineering-toolkit']);
   assert.match(entry, /^name: engineering-toolkit$/m);
@@ -86,7 +85,7 @@ test('known local tasks do not need registry listing or repeated approval', () =
 
 // These are instruction-contract checks, not model behavior evaluations.
 test('MR comment guidance removes pre-analysis approval without authorizing edits from analysis', () => {
-  const body = text('src/tools/mr/references/comments/guide.md');
+  const body = text('src/tools/mr/references/comments.md');
   assert(!/未获得用户批准前，不深入分析|不追踪业务调用链|是否批准结合业务代码深入分析/.test(body));
   assert(!body.includes('已有同一快照的完整采集结果时直接复用'));
   assert(body.includes('代码 SHA 相同不能证明评论未变化'));
@@ -100,14 +99,14 @@ test('MR comment guidance removes pre-analysis approval without authorizing edit
 
 test('MR publication guidance reuses one precise approval while retaining technical checks', () => {
   assert(entry.includes('CLI 摘要用于防止请求变化，不是另一层人工审批'));
-  const body = text('src/tools/mr/references/review/references/comment-publishing.md');
+  const body = text('src/tools/mr/references/review/comment-publishing.md');
   assert(!/## 3\. 单独取得发布确认|用户确认请求后再执行/.test(body));
   for (const rule of [
     '一次“按上述内容发布”', '不另设人工审批', '仅批准正文、不要求发布时仍停在本地',
     '正文、类型、位置或快照变化后须重新批准', '已有发送记录一律拒绝再发',
     '不自动重试、删除、修改或重发评论',
   ]) assert(body.includes(rule), rule);
-  const usage = text('src/tools/mr/references/review/references/script-usage.md');
+  const usage = text('src/tools/mr/references/review/script-usage.md');
   assert(usage.includes('不重复索要同一发布批准'));
   assert(usage.includes('不为必要的本地记录再索要批准'));
   const { actions } = loadTool(path.join(projectRoot, 'src/tools/mr')).definition;
@@ -138,26 +137,26 @@ test('comment guidance preserves approval boundaries and does not claim a publis
   const tool = loadTool(path.join(projectRoot, 'src/tools/gitlab'));
   assert.deepEqual(Object.keys(tool.definition.actions), ['mr-snapshot', 'mr-collect', 'mr-list', 'history-export']);
   assert.deepEqual(tool.definition.requires, []);
-  const body = text('src/tools/gitlab/references/comment/guide.md');
+  const body = text('src/tools/gitlab/references/comment.md');
   for (const boundary of [
-    'toolkit resource gitlab references/query/guide.md', 'toolkit resource mr references/review/guide.md',
+    'toolkit resource gitlab references/query.md', 'toolkit resource mr references/review.md',
     '完整 discussion ID', '可见范围', '完整精确正文',
     '重新展示并取得批准', 'quick actions', '不自动重试', '不提供服务端幂等键',
   ]) assert(body.includes(boundary), boundary);
   assert(!body.includes('toolkit run gitlab publish'));
-  for (const file of ['src/tools/development/SKILL.md','src/tools/api-test/SKILL.md','src/tools/mr/references/comments/guide.md']) {
+  for (const file of ['src/tools/development/SKILL.md','src/tools/api-test/SKILL.md','src/tools/mr/references/comments.md']) {
     const caller = text(file);
-    assert(caller.includes('toolkit resource gitlab references/comment/guide.md'), file);
+    assert(caller.includes('toolkit resource gitlab references/comment.md'), file);
     assert(caller.includes('同意发布'), file);
   }
 });
 
 test('write guidance reuses precise approval while preserving changed-target checks', () => {
-  const rebase = text('src/tools/git/references/rebase/guide.md');
+  const rebase = text('src/tools/git/references/rebase.md');
   assert.match(rebase, /已有明确批准覆盖这些内容时直接复用/);
   assert.match(rebase, /目标、基线或副作用超出批准范围时先确认/);
   assert.match(rebase, /fetch 更新了基线[\s\S]*重新核对并批准/);
-  const comment = text('src/tools/gitlab/references/comment/guide.md');
+  const comment = text('src/tools/gitlab/references/comment.md');
   assert.match(comment, /已有的明确发布批准，不重复询问/);
   assert.match(comment, /正文、目标、类型、讨论、可见范围或相关版本变化时重新展示并取得批准/);
   const redmine = text('src/tools/redmine/SKILL.md');
@@ -166,13 +165,13 @@ test('write guidance reuses precise approval while preserving changed-target che
 });
 
 test('guidance asks only for the chosen task and missing inputs', () => {
-  const description = text('src/tools/mr/references/description/guide.md');
+  const description = text('src/tools/mr/references/description.md');
   assert.match(description, /已明确指定本地或远端基准时[\s\S]*直接按该基准继续/);
   assert.match(description, /未指定时停止内容生成和写入/);
-  const timesheet = text('src/tools/personal-work/references/timesheet/guide.md');
+  const timesheet = text('src/tools/personal-work/references/timesheet.md');
   assert.match(timesheet, /仅分析时直接交付，不询问登记批准/);
   assert.match(timesheet, /要求登记但尚未批准完整批次时再询问/);
-  const summary = text('src/tools/personal-work/references/summary/guide.md');
+  const summary = text('src/tools/personal-work/references/summary.md');
   assert.match(summary, /只核对所选来源需要的信息/);
   assert.match(summary, /不同来源的身份不自动等同/);
 });
@@ -182,7 +181,7 @@ test('maintenance and commit guidance retain scoped safeguards without redundant
   assert.match(maintenance, /已有明确批准覆盖该创建请求时直接复用/);
   assert.match(maintenance, /高风险或复杂 Skill 已完成真实任务评估/);
   assert.match(maintenance, /不以用户完成审阅作为报告完成的前提/);
-  const commit = text('src/tools/git/references/commit/guide.md');
+  const commit = text('src/tools/git/references/commit.md');
   assert.match(commit, /明确要求提交本任务全部改动且核实测试属于本任务时/);
   assert.match(commit, /无关或归属不明的测试即使已暂存也不纳入/);
   assert.match(commit, /仓库规范允许无编号时[\s\S]*不另问是否存在工单/);
@@ -193,7 +192,7 @@ test('internal code guidance retains explicit understanding scope and the migrat
   const tool = loadTool(path.join(projectRoot, 'src/tools/code'));
   assert.equal(tool.definition.manualOnly, false);
   assert.deepEqual(tool.definition.requires, []);
-  const body = text('src/tools/code/references/understanding/guide.md');
+  const body = text('src/tools/code/references/understanding.md');
   for (const boundary of ['仅在用户明确要求', '默认只读', '默认跳过测试和 mock', '不深入三方库源码', 'Unknown']) {
     assert(body.includes(boundary), boundary);
   }

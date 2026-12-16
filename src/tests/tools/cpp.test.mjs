@@ -34,7 +34,7 @@ test('code module exposes C++ guidance and preserves registration and disable bo
   assert.match(skill.content,/^name: code$/m);assert(skill.content.includes('不代表执行'));
   const resources=s.call(['resources','code']).data;assert(resources.includes('scripts/compile-db.py'));
   for(const name of ['style','shell-tools','static-check']){
-    const result=s.call(['resource','code',`references/cpp/references/${name}.md`,'--json']);
+    const result=s.call(['resource','code',`references/cpp/${name}.md`,'--json']);
     assert.equal(result.status,0);assert(result.data.content.length>100);
     assert(!/^name: cpp-(style|shell-tools|check)$/m.test(result.data.content));
   }
@@ -44,10 +44,10 @@ test('code module exposes C++ guidance and preserves registration and disable bo
     assert.equal(s.call(['add',`builtin:${id}`]).error.code,'NOT_FOUND');
   }
   assert.equal(s.call(['disable','code']).status,0);
-  assert.equal(s.call(['resource','code','references/cpp/references/style.md','--json']).error.code,'UNAVAILABLE');
+  assert.equal(s.call(['resource','code','references/cpp/style.md','--json']).error.code,'UNAVAILABLE');
   assert.equal(s.call(['run','code','find-compile-db']).error.code,'UNAVAILABLE');
   assert.equal(s.call(['remove','code','--yes']).status,0);
-  assert(fs.existsSync(path.join(projectRoot,'src/tools/code/references/cpp/guide.md')));
+  assert(fs.existsSync(path.join(projectRoot,'src/tools/code/references/cpp.md')));
 });
 
 test('find-compile-db reports exact translation-unit matches without running database commands',t=>{
@@ -159,18 +159,18 @@ test('external dependencies on removed C++ IDs block migration instead of being 
 
 test('coding flow and references retain review-only boundaries without expanding development',()=>{
   const text=file=>fs.readFileSync(path.join(projectRoot,file),'utf8');
-  const main=text('src/tools/code/references/cpp/guide.md');
+  const main=text('src/tools/code/references/cpp.md');
   for(const phrase of ['目标项目规范及已启用的项目适配','code review','不自动调用 `development`','不包含部署','本模块没有 `staged`、`commit` 或 `workspace`','仅要求检查'])assert(main.includes(phrase),phrase);
-  const style=text('src/tools/code/references/cpp/references/style.md');
+  const style=text('src/tools/code/references/cpp/style.md');
   assert(style.includes('项目特例由项目适配提供'));
   assert(style.includes('目标项目的明确规范及相关代码的既有风格'));
   assert(style.includes('没有适用项目约定时的个人默认值'));
-  assert(!fs.existsSync(path.join(projectRoot,'src/tools/code/references/cpp/references/example-app.md')));
-  const review=text('src/tools/code/references/review/guide.md');assert(review.includes('不提交、推送或发布 MR 评论'));
-  for(const id of ['development/SKILL','mr/references/review/guide','mr/references/comments/guide','mr/references/description/guide']){
+  assert(!fs.existsSync(path.join(projectRoot,'src/tools/code/references/cpp/example-app.md')));
+  const review=text('src/tools/code/references/review.md');assert(review.includes('不提交、推送或发布 MR 评论'));
+  for(const id of ['development/SKILL','mr/references/review','mr/references/comments','mr/references/description']){
     const caller=text(`src/tools/${id}.md`);
-    assert(caller.includes('toolkit resource code references/cpp/references/style.md'),id);
-    assert(caller.includes('toolkit resource code references/cpp/references/shell-tools.md'),id);
+    assert(caller.includes('toolkit resource code references/cpp/style.md'),id);
+    assert(caller.includes('toolkit resource code references/cpp/shell-tools.md'),id);
     assert(!caller.includes('toolkit skill cpp-coding'),id);
   }
 });

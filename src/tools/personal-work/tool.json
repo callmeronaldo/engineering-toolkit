@@ -7,25 +7,26 @@
   "entries": {
     "timesheet": {
       "title": "Timesheet Review",
-      "resource": "references/timesheet/guide.md"
+      "resource": "references/timesheet.md"
     },
     "summary": {
-      "title": "Work Summary",
-      "resource": "references/summary/guide.md"
+      "title": "Summary",
+      "resource": "references/summary.md"
     },
     "history": {
       "title": "Full History Collection",
-      "resource": "references/history/guide.md"
+      "resource": "references/history.md"
     }
   },
   "resources": [
     "SKILL.md",
-    "references/timesheet/guide.md",
+    "references/timesheet.md",
     "references/timesheet/registration.md",
-    "references/summary/guide.md",
+    "references/summary.md",
     "scripts/pi-activity.py",
     "scripts/merged-stats.mjs",
-    "references/history/guide.md"
+    "references/history.md",
+    "scripts/history-export.mjs"
   ],
   "requires": [],
   "manualOnly": false,

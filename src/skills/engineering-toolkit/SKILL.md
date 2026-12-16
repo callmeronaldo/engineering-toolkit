@@ -19,7 +19,7 @@ metadata:
 - **方案与代码 — `plan-review`、`code`**：方案评审不实施。C/C++ 编码检查用 `code cpp`，代码审查用 `code review`，理解源码或生成理解文档仅在用户明确要求时使用 `code understanding`。
 - **排查与验证 — `development`、`api-test`**：开发排查、构建部署用前者，日志用 `development log-query`；REST 接口用例与验证用后者。编码不授权部署，设计用例不授权执行。
 - **代码交付 — `git`、`gitlab`、`mr`**：提交用 `git commit`，仅要求 message 不提交；`git rebase` 须确认目标和完整 SHA，不自动推送。`gitlab query` 核对实例和分页；普通评论和讨论回复用 `gitlab comment`。`mr review` 固定快照，含行内审阅；`mr comments` 分析已有评论，不自动修复或回复；明确要求才用 `mr description`。发布须批准。
-- **工单与个人工作 — `redmine`、`personal-work`**：工单、Wiki、附件、用户和工时操作用 `redmine`。起草回复用 `redmine issue-reply`，写测试方案用 `redmine test-plan`，不发布、不执行。工时核对用 `personal-work timesheet`，月度/季度总结用 `personal-work summary`；限定个人证据范围，登记工时前批准明细。`merged-stats` 不证明合入证据来源完整。
+- **工单与个人工作 — `redmine`、`personal-work`**：工单、Wiki、附件、用户和工时操作用 `redmine`。创建任务单用 `redmine create-task`，创建缺陷单用 `redmine create-bug`。分析工单和最新反馈用 `redmine analyze-issue`，起草回复用 `redmine draft-reply`，写测试方案用 `redmine create-plan`，不发布、不执行。工时核对用 `personal-work timesheet`，月度/季度总结用 `personal-work summary`；限定个人证据范围，登记工时前批准明细。`merged-stats` 不证明合入证据来源完整。
 - **工具维护 — `skill-maintenance`**：生成 Skill 草稿、维护结构与静态验证；通用行为评估仍使用外部 `skill-creator`。
 
 测试环境操作优先使用本机 KeePass 中已绑定的账户；用户授权的测试凭据可直接用于已授权的测试操作，不强制另行录入 KeePass。用户可以在 Pi 会话中提供测试凭据；未提供凭据且目标没有可用映射，或用户需要更新凭据时，也可按 [测试环境凭据指南](references/keepass-credentials.md) 在自己的终端运行添加或更新工具。现有业务模块的认证方式不因加载此指南而改变。

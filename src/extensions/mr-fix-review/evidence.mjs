@@ -318,7 +318,7 @@ export async function prepareEvidence(pi,state,scope,data,options,range,evidence
   need(review?.id==='code' && typeof review.content==='string','Invalid review guidance');
   let guidance=review.content;
   if ([...old,...newer].some(file=>/\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|inl|ipp)$/i.test(file))) {
-    for (const [module,resource] of [['code','references/review/references/cpp.md'],['code','references/cpp/references/style.md'],['code','references/cpp/references/shell-tools.md']]) {
+    for (const [module,resource] of [['code','references/review/cpp.md'],['code','references/cpp/style.md'],['code','references/cpp/shell-tools.md']]) {
       const result=await toolkitJson(pi,state,repo,['resource',module,resource],signal);
       need(result?.encoding==='utf8' && typeof result.content==='string','Invalid C/C++ review guidance'); guidance+=`\n\n${result.content}`;
     }

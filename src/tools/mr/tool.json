@@ -1,34 +1,34 @@
 {
   "version": 1,
   "id": "mr",
-  "title": "Merge Request Operations",
+  "title": "Merge Requests",
   "description": "Review GitLab merge requests, assess existing comments, and draft or update descriptions. Publishing requires explicit approval.",
   "skill": "SKILL.md",
   "entries": {
     "review": {
-      "title": "MR Review",
-      "resource": "references/review/guide.md"
+      "title": "Review",
+      "resource": "references/review.md"
     },
     "comments": {
-      "title": "MR Comments",
-      "resource": "references/comments/guide.md"
+      "title": "Analyze Comments",
+      "resource": "references/comments.md"
     },
     "description": {
-      "title": "MR Description",
-      "resource": "references/description/guide.md"
+      "title": "Description",
+      "resource": "references/description.md"
     }
   },
   "resources": [
     "SKILL.md",
-    "references/review/guide.md",
-    "references/review/references/comment-publishing.md",
-    "references/review/references/script-usage.md",
+    "references/review.md",
+    "references/review/comment-publishing.md",
+    "references/review/script-usage.md",
     "scripts/publish.py",
-    "references/comments/guide.md",
-    "references/description/guide.md",
+    "references/comments.md",
+    "references/description.md",
     "references/description/assets/templates/bugfix.md",
     "references/description/assets/templates/feature.md",
-    "references/description/references/gitlab-update.md",
+    "references/description/gitlab-update.md",
     "scripts/compare-refs.sh"
   ],
   "requires": [

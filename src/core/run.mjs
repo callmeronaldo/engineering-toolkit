@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { isUtf8 } from 'node:buffer';
 import { check, keys, inside, hash, canonical, executable, ToolkitError } from './files.mjs';
-import { actionDependencies } from './registry.mjs';
+import { actionContract, actionDependencies } from './registry.mjs';
 
 function piActivityScope(input) {
   if (Object.hasOwn(input, 'root')) return input;
@@ -25,8 +25,14 @@ function piActivityScope(input) {
 }
 
 export function prepare(tool, name, input, cwd, timeout, dependencies = {}) {
-  check(Object.hasOwn(tool.definition.actions, name), 'ACTION', `Unknown action ${tool.definition.id}.${name}`);
-  const action = tool.definition.actions[name];
+  check(!name.includes('.'), 'ACTION', 'Use the action name and select resource in the input JSON');
+  let action = actionContract(tool.definition, name);
+  let resource;
+  if (action.variants) {
+    check(Object.hasOwn(input, 'resource') && typeof input.resource === 'string', 'INPUT', 'Expected resource in input');
+    ({ resource, ...input } = input);
+    action = actionContract(tool.definition, name, resource);
+  }
   keys(input, Object.keys(action.parameters), 'input');
   if (tool.source === 'builtin' && tool.definition.id === 'personal-work' && name === 'pi-activity') input = piActivityScope(input);
   cwd = fs.realpathSync(cwd);
@@ -75,7 +81,7 @@ export function prepare(tool, name, input, cwd, timeout, dependencies = {}) {
       'INPUT', `${key} must be an HTTP(S) base URL without credentials, query or fragment`);
     targets[key] = url.href;
   }
-  const plan = { module: tool.definition.id, action: name, toolDigest: tool.digest, dependencies, program: program ?? action.program,
+  const plan = { module: tool.definition.id, action: name, ...(resource && { resource }), toolDigest: tool.digest, dependencies, program: program ?? action.program,
     args, cwd, effect: action.effect, timeoutMs, files, targets,
     // Bind target selection as well as argv, without exposing credential values in the preview.
     environmentDigest: hash(JSON.stringify(canonical(process.env))) };
@@ -143,7 +149,7 @@ export async function execute(plan, confirmation) {
         }
       }
       const ok = !stopped && Object.hasOwn(plan.exitCodes, String(code));
-      resolve({ ok, module: plan.module, action: plan.action, exitCode: code, signal,
+      resolve({ ok, module: plan.module, action: plan.action, ...(plan.resource && { resource: plan.resource }), exitCode: code, signal,
         status: ok ? plan.exitCodes[String(code)] : stopped ?? 'ACTION_FAILED',
         outcome: !ok && plan.effect !== 'read' ? 'unknown' : 'reported',
         ...(data !== undefined ? { data } : { stdout }), stderr,

@@ -23,12 +23,12 @@
 
 | 旧内置模块 | 新模块 | 内部入口 |
 | --- | --- | --- |
-| `git-commit` | `git` | `references/commit/guide.md` |
-| `git-rebase` | `git` | `references/rebase/guide.md` |
-| `gitlab-query`、`gitlab-comment` | `gitlab` | `references/query/guide.md`、`references/comment/guide.md` |
+| `git-commit` | `git` | `references/commit.md` |
+| `git-rebase` | `git` | `references/rebase.md` |
+| `gitlab-query`、`gitlab-comment` | `gitlab` | `references/query.md`、`references/comment.md` |
 | `codebase-knowledge`、`codebase-guide` | 外部项目知识库 | 不合入 `code`，见下方升级步骤 |
-| `cpp-coding`、`code-review`、`code-understanding` | `code` | `references/cpp/guide.md`、`references/review/guide.md`、`references/understanding/guide.md` |
-| `mr-review`、`mr-comments`、`mr-description` | `mr` | `references/review/guide.md`、`references/comments/guide.md`、`references/description/guide.md` |
+| `cpp-coding`、`code-review`、`code-understanding` | `code` | `references/cpp.md`、`references/review.md`、`references/understanding.md` |
+| `mr-review`、`mr-comments`、`mr-description` | `mr` | `references/review.md`、`references/comments.md`、`references/description.md` |
 | `log-query` | `development` | `toolkit skill development log-query` |
 | `timesheet`、`work-summary` | `personal-work` | `toolkit skill personal-work timesheet`、`toolkit skill personal-work summary` |
 
@@ -36,8 +36,8 @@
 
 ```bash
 ./toolkit skill code
-./toolkit resource code references/cpp/references/style.md
-./toolkit resource mr references/comments/guide.md
+./toolkit resource code references/cpp/style.md
+./toolkit resource mr references/comments.md
 ./toolkit run git status --cwd <仓库>
 ./toolkit run git rebase-status --cwd <仓库>
 ./toolkit info mr

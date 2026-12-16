@@ -1,23 +1,23 @@
 {
   "version": 1,
   "id": "git",
-  "title": "Git Operations",
+  "title": "Git",
   "description": "Analyze and organize Git commits or perform a semantic rebase with a separately reviewable conflict-resolution commit. Rebase changes local history and never pushes automatically.",
   "skill": "SKILL.md",
   "entries": {
     "commit": {
-      "title": "Git Commits",
-      "resource": "references/commit/guide.md"
+      "title": "Commit",
+      "resource": "references/commit.md"
     },
     "rebase": {
-      "title": "Git Rebase",
-      "resource": "references/rebase/guide.md"
+      "title": "Rebase",
+      "resource": "references/rebase.md"
     }
   },
   "resources": [
     "SKILL.md",
-    "references/commit/guide.md",
-    "references/rebase/guide.md",
+    "references/commit.md",
+    "references/rebase.md",
     "scripts/branch"
   ],
   "requires": [],

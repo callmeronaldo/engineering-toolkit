@@ -7,12 +7,12 @@
   "entries": {
     "log-query": {
       "title": "Linux and Windows Logs",
-      "resource": "references/log-query/guide.md"
+      "resource": "references/log-query.md"
     }
   },
   "resources": [
     "SKILL.md",
-    "references/log-query/guide.md"
+    "references/log-query.md"
   ],
   "requires": [],
   "manualOnly": false,

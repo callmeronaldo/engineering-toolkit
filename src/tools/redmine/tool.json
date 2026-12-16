@@ -1,1196 +1,1120 @@
 {
   "version": 1,
   "id": "redmine",
-  "title": "Redmine Management",
-  "description": "Manage Redmine issues, replies, projects, users, Wiki, attachments and time entries; draft Textile replies and test plans. Remote writes require explicit authorization.",
+  "title": "Redmine",
+  "description": "Create Task and Bug issues, analyze feedback, draft replies and plan tests. Writes require approval.",
   "skill": "SKILL.md",
   "entries": {
-    "issue-reply": {
-      "title": "Redmine Issue Reply",
-      "resource": "references/issue-reply.md"
+    "create-task": {
+      "title": "创建任务单",
+      "resource": "references/create-task.md"
     },
-    "test-plan": {
-      "title": "Redmine Test Plan",
-      "resource": "references/test-plan.md"
+    "create-bug": {
+      "title": "创建缺陷单",
+      "resource": "references/create-bug.md"
+    },
+    "create-plan": {
+      "title": "编写 Wiki 测试方案",
+      "resource": "references/create-plan.md"
+    },
+    "analyze-issue": {
+      "title": "分析工单与最新反馈",
+      "resource": "references/analyze-issue.md"
+    },
+    "draft-reply": {
+      "title": "起草和修订工单回复",
+      "resource": "references/draft-reply.md"
     }
   },
   "resources": [
     "SKILL.md",
     "cli.js",
-    "references/issue-reply.md",
+    "references/create-task.md",
+    "references/create-bug.md",
+    "references/create-plan.md",
+    "references/create-plan-template.md",
+    "references/analyze-issue.md",
+    "references/draft-reply.md",
     "references/issue-writes.md",
     "references/textile.md",
-    "references/test-plan.md",
-    "references/test-plan-template.md",
-    "package.json"
+    "package.json",
+    "history-export.mjs"
   ],
   "requires": [],
   "manualOnly": false,
   "actions": {
-    "project-list": {
-      "description": "Redmine project-list; preserve original output and pagination scope; disable legacy disk cache",
+    "read": {
+      "description": "Read visible records without writing files or contacting linked issues.",
       "program": "node",
-      "args": [
-        "project-list",
-        "--no-cache"
-      ],
-      "parameters": {
-        "limit": {
-          "type": "integer",
-          "required": false,
-          "flag": "--limit",
-          "min": 1,
-          "max": 100
-        },
-        "offset": {
-          "type": "integer",
-          "required": false,
-          "flag": "--offset",
-          "min": 0
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "project-get": {
-      "description": "Redmine project-get; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "project-get",
-        "--no-cache"
-      ],
-      "parameters": {
-        "projectId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--project-id",
-          "min": 1
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "version-list": {
-      "description": "Redmine version-list; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "version-list",
-        "--no-cache"
-      ],
-      "parameters": {},
-      "effect": "read",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "version-search": {
-      "description": "Redmine version-search; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "version-search",
-        "--no-cache"
-      ],
-      "parameters": {
-        "q": {
-          "type": "string",
-          "required": true,
-          "flag": "--q"
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-status-list": {
-      "description": "Redmine issue-status-list; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "issue-status-list",
-        "--no-cache"
-      ],
-      "parameters": {},
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-status-search": {
-      "description": "Redmine issue-status-search; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "issue-status-search",
-        "--no-cache"
-      ],
-      "parameters": {
-        "q": {
-          "type": "string",
-          "required": true,
-          "flag": "--q"
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-search": {
-      "description": "Redmine issue-search; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "issue-search",
-        "--no-cache"
-      ],
-      "parameters": {
-        "limit": {
-          "type": "integer",
-          "required": false,
-          "flag": "--limit",
-          "min": 1,
-          "max": 100
-        },
-        "offset": {
-          "type": "integer",
-          "required": false,
-          "flag": "--offset",
-          "min": 0
-        },
-        "q": {
-          "type": "string",
-          "required": true,
-          "flag": "--q"
-        },
-        "allWords": {
-          "type": "string",
-          "required": false,
-          "flag": "--all-words",
-          "enum": [
-            "true",
-            "false"
-          ]
-        },
-        "titlesOnly": {
-          "type": "string",
-          "required": false,
-          "flag": "--titles-only",
-          "enum": [
-            "true",
-            "false"
-          ]
-        },
-        "openIssues": {
-          "type": "string",
-          "required": false,
-          "flag": "--open-issues",
-          "enum": [
-            "true",
-            "false"
-          ]
-        },
-        "attachments": {
-          "type": "string",
-          "required": false,
-          "flag": "--attachments",
-          "enum": [
-            "0",
-            "1",
-            "only"
-          ]
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-get": {
-      "description": "Redmine issue-get; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "issue-get",
-        "--no-cache"
-      ],
-      "parameters": {
-        "issueId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--issue-id",
-          "min": 1
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-create-options": {
-      "description": "Read project and tracker custom fields, open versions and a recommended Bug version; requires permission to list custom fields",
-      "program": "node",
-      "args": [
-        "issue-create-options",
-        "--no-cache"
-      ],
-      "parameters": {
-        "projectId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--project-id",
-          "min": 1
-        },
-        "trackerId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--tracker-id",
-          "min": 1
-        }
-      },
-      "effect": "read",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL",
-        "REDMINE_API_KEY"
-      ],
-      "timeoutMs": 120000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-create": {
-      "description": "Create one Redmine issue with optional Textile and custom field files; validate supplied custom fields against project and tracker metadata; verify the returned issue ID",
-      "program": "node",
-      "args": [
-        "issue-create",
-        "--no-cache"
-      ],
-      "parameters": {
-        "projectId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--project-id",
-          "min": 1
-        },
-        "subject": {
-          "type": "string",
-          "required": true,
-          "flag": "--subject"
-        },
-        "description": {
-          "type": "string",
-          "required": false,
-          "flag": "--description"
-        },
-        "descriptionFile": {
-          "type": "string",
-          "required": false,
-          "flag": "--description-file",
-          "file": true
-        },
-        "customFieldsFile": {
-          "type": "string",
-          "required": false,
-          "flag": "--custom-fields-file",
-          "file": true
-        },
-        "trackerId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--tracker-id",
-          "min": 1
-        },
-        "assignedToId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--assigned-to-id",
-          "min": 1
-        },
-        "statusId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--status-id",
-          "min": 1
-        },
-        "priorityId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--priority-id",
-          "min": 1
-        },
-        "fixedVersionId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--fixed-version-id",
-          "min": 1
-        },
-        "parentIssueId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--parent-issue-id",
-          "min": 1
-        }
-      },
-      "effect": "remote-write",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL",
-        "REDMINE_API_KEY"
-      ],
-      "timeoutMs": 120000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-update": {
-      "description": "Update specified issue fields and optionally append a Textile reply; read back the result",
-      "program": "node",
-      "args": [
-        "issue-update",
-        "--no-cache"
-      ],
-      "parameters": {
-        "issueId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--issue-id",
-          "min": 1
-        },
-        "subject": {
-          "type": "string",
-          "required": false,
-          "flag": "--subject"
-        },
-        "description": {
-          "type": "string",
-          "required": false,
-          "flag": "--description"
-        },
-        "descriptionFile": {
-          "type": "string",
-          "required": false,
-          "flag": "--description-file",
-          "file": true
-        },
-        "customFieldsFile": {
-          "type": "string",
-          "required": false,
-          "flag": "--custom-fields-file",
-          "file": true
-        },
-        "trackerId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--tracker-id",
-          "min": 1
-        },
-        "assignedToId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--assigned-to-id",
-          "min": 1
-        },
-        "statusId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--status-id",
-          "min": 1
-        },
-        "priorityId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--priority-id",
-          "min": 1
-        },
-        "fixedVersionId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--fixed-version-id",
-          "min": 1
-        },
-        "parentIssueId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--parent-issue-id",
-          "min": 1
-        },
-        "notes": {
-          "type": "string",
-          "required": false,
-          "flag": "--notes"
-        },
-        "notesFile": {
-          "type": "string",
-          "required": false,
-          "flag": "--notes-file",
-          "file": true
-        }
-      },
-      "effect": "remote-write",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL",
-        "REDMINE_API_KEY"
-      ],
-      "timeoutMs": 180000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-reply": {
-      "description": "Append a Textile reply without changing issue fields; verify a new journal entry",
-      "program": "node",
-      "args": [
-        "issue-reply",
-        "--no-cache"
-      ],
-      "parameters": {
-        "issueId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--issue-id",
-          "min": 1
-        },
-        "notes": {
-          "type": "string",
-          "required": false,
-          "flag": "--notes"
-        },
-        "notesFile": {
-          "type": "string",
-          "required": false,
-          "flag": "--notes-file",
-          "file": true
-        }
-      },
-      "effect": "remote-write",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL",
-        "REDMINE_API_KEY"
-      ],
-      "timeoutMs": 120000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-images": {
-      "description": "Redmine issue-images; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "issue-images",
-        "--no-cache"
-      ],
-      "parameters": {
-        "issueId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--issue-id",
-          "min": 1
-        },
-        "outputDir": {
-          "type": "string",
-          "required": true,
-          "flag": "--output-dir"
-        }
-      },
-      "effect": "local-write",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "issue-list": {
-      "description": "Redmine issue-list; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "issue-list",
-        "--no-cache"
-      ],
-      "parameters": {
-        "limit": {
-          "type": "integer",
-          "required": false,
-          "flag": "--limit",
-          "min": 1,
-          "max": 100
-        },
-        "offset": {
-          "type": "integer",
-          "required": false,
-          "flag": "--offset",
-          "min": 0
-        },
-        "projectId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--project-id",
-          "min": 1
-        },
-        "assignedToId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--assigned-to-id",
-          "min": 1
-        },
-        "trackerId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--tracker-id",
-          "min": 1
-        },
-        "fixedVersionId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--fixed-version-id",
-          "min": 1
-        },
-        "statusId": {
-          "type": "string",
-          "required": false,
-          "flag": "--status-id"
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "activity-period": {
-      "description": "Collect journal evidence by inclusive local date for visible issues currently assigned to one user; not a complete history",
-      "program": "node",
-      "args": [
-        "activity-period",
-        "--no-cache"
-      ],
-      "parameters": {
-        "userId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--user-id",
-          "min": 1
-        },
-        "startDate": {
-          "type": "string",
-          "required": true,
-          "flag": "--start-date"
-        },
-        "endDate": {
-          "type": "string",
-          "required": true,
-          "flag": "--end-date"
-        },
-        "timezone": {
-          "type": "string",
-          "required": true,
-          "flag": "--timezone"
-        }
-      },
-      "effect": "read",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 120000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "activity-list": {
-      "description": "Query visible, currently assigned issues in the specified time zone; optional endDate is inclusive. Full history is not guaranteed",
-      "program": "node",
-      "args": [
-        "activity-list",
-        "--no-cache"
-      ],
-      "parameters": {
-        "userId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--user-id",
-          "min": 1
-        },
-        "startDate": {
-          "type": "string",
-          "required": true,
-          "flag": "--start-date"
-        },
-        "endDate": {
-          "type": "string",
-          "required": false,
-          "flag": "--end-date"
-        },
-        "timezone": {
-          "type": "string",
-          "required": true,
-          "flag": "--timezone"
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "wiki-search": {
-      "description": "Redmine wiki-search; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "wiki-search",
-        "--no-cache"
-      ],
-      "parameters": {
-        "limit": {
-          "type": "integer",
-          "required": false,
-          "flag": "--limit",
-          "min": 1,
-          "max": 100
-        },
-        "offset": {
-          "type": "integer",
-          "required": false,
-          "flag": "--offset",
-          "min": 0
-        },
-        "q": {
-          "type": "string",
-          "required": true,
-          "flag": "--q"
-        },
-        "allWords": {
-          "type": "string",
-          "required": false,
-          "flag": "--all-words",
-          "enum": [
-            "true",
-            "false"
-          ]
-        },
-        "titlesOnly": {
-          "type": "string",
-          "required": false,
-          "flag": "--titles-only",
-          "enum": [
-            "true",
-            "false"
-          ]
-        },
-        "openIssues": {
-          "type": "string",
-          "required": false,
-          "flag": "--open-issues",
-          "enum": [
-            "true",
-            "false"
-          ]
-        },
-        "attachments": {
-          "type": "string",
-          "required": false,
-          "flag": "--attachments",
-          "enum": [
-            "0",
-            "1",
-            "only"
-          ]
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "wiki-get": {
-      "description": "Redmine wiki-get; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "wiki-get",
-        "--no-cache"
-      ],
-      "parameters": {
-        "projectIdentifier": {
-          "type": "string",
-          "required": true,
-          "flag": "--project-identifier"
-        },
-        "title": {
-          "type": "string",
-          "required": true,
-          "flag": "--title"
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "wiki-list": {
-      "description": "Redmine wiki-list; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "wiki-list",
-        "--no-cache"
-      ],
-      "parameters": {
-        "projectIdentifier": {
-          "type": "string",
-          "required": true,
-          "flag": "--project-identifier"
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "tracker-list": {
-      "description": "Redmine tracker-list; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "tracker-list",
-        "--no-cache"
-      ],
-      "parameters": {},
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "time-entry-period": {
-      "description": "Collect visible time entries for one user across an inclusive spent_on date range; verify pagination and coverage",
-      "program": "node",
-      "args": [
-        "time-entry-period",
-        "--no-cache"
-      ],
-      "parameters": {
-        "userId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--user-id",
-          "min": 1
-        },
-        "startDate": {
-          "type": "string",
-          "required": true,
-          "flag": "--start-date"
-        },
-        "endDate": {
-          "type": "string",
-          "required": true,
-          "flag": "--end-date"
-        }
-      },
-      "effect": "read",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 120000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "time-entry-list": {
-      "description": "Read one page of time entries as text, optionally filtered by inclusive startDate and endDate",
-      "program": "node",
-      "args": [
-        "time-entry-list",
-        "--no-cache"
-      ],
-      "parameters": {
-        "startDate": {
-          "type": "string",
-          "required": false,
-          "flag": "--start-date"
-        },
-        "endDate": {
-          "type": "string",
-          "required": false,
-          "flag": "--end-date"
-        },
-        "limit": {
-          "type": "integer",
-          "required": false,
-          "flag": "--limit",
-          "min": 1,
-          "max": 100
-        },
-        "offset": {
-          "type": "integer",
-          "required": false,
-          "flag": "--offset",
-          "min": 0
-        },
-        "userId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--user-id",
-          "min": 1
-        },
-        "projectId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--project-id",
-          "min": 1
-        },
-        "issueId": {
-          "type": "integer",
-          "required": false,
-          "flag": "--issue-id",
-          "min": 1
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "time-entry-activity-list": {
-      "description": "Redmine time-entry-activity-list; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "time-entry-activity-list",
-        "--no-cache"
-      ],
-      "parameters": {},
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "time-entry-create": {
-      "description": "Redmine time-entry-create; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "time-entry-create",
-        "--no-cache"
-      ],
-      "parameters": {
-        "issueId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--issue-id",
-          "min": 1
-        },
-        "hours": {
-          "type": "number",
-          "required": true,
-          "flag": "--hours",
-          "min": 0.001
-        },
-        "activityId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--activity-id",
-          "min": 1
-        },
-        "spentOn": {
-          "type": "string",
-          "required": true,
-          "flag": "--spent-on"
-        },
-        "comments": {
-          "type": "string",
-          "required": true,
-          "flag": "--comments"
-        }
-      },
-      "effect": "remote-write",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "attachment-download": {
-      "description": "Redmine attachment-download; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "attachment-download",
-        "--no-cache"
-      ],
-      "parameters": {
-        "attachmentId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--attachment-id",
-          "min": 1
-        },
-        "output": {
-          "type": "string",
-          "required": true,
-          "flag": "--output"
-        }
-      },
-      "effect": "local-write",
-      "output": "json",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "user-get": {
-      "description": "Redmine user-get; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "user-get",
-        "--no-cache"
-      ],
-      "parameters": {
-        "userId": {
-          "type": "integer",
-          "required": true,
-          "flag": "--user-id",
-          "min": 1
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "user-search": {
-      "description": "Redmine user-search; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "user-search",
-        "--no-cache"
-      ],
-      "parameters": {
-        "limit": {
-          "type": "integer",
-          "required": false,
-          "flag": "--limit",
-          "min": 1,
-          "max": 100
-        },
-        "offset": {
-          "type": "integer",
-          "required": false,
-          "flag": "--offset",
-          "min": 0
-        },
-        "q": {
-          "type": "string",
-          "required": true,
-          "flag": "--q"
-        },
-        "status": {
-          "type": "integer",
-          "required": false,
-          "flag": "--status",
-          "min": 1,
-          "max": 3
-        }
-      },
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "user-my-id": {
-      "description": "Redmine user-my-id; preserve original output and pagination scope; disable legacy disk cache",
-      "program": "node",
-      "args": [
-        "user-my-id",
-        "--no-cache"
-      ],
-      "parameters": {},
-      "effect": "read",
-      "output": "text",
-      "commands": [],
-      "environment": [
-        "REDMINE_BASE_URL"
-      ],
-      "timeoutMs": 60000,
-      "exitCodes": {
-        "0": "success"
-      },
-      "script": "cli.js"
-    },
-    "history-export": {
-      "description": "Export visible authorized project issues, historical assignments, journals and time entries without date filters",
-      "program": "node",
-      "script": "history-export.mjs",
+      "script": "cli.js",
       "args": [],
-      "parameters": {
-        "config": {
-          "type": "string",
-          "required": true,
-          "flag": "--config",
-          "file": true
-        },
-        "output": {
-          "type": "string",
-          "required": true,
-          "flag": "--output"
-        }
-      },
-      "effect": "local-write",
-      "output": "json",
+      "parameters": {},
       "commands": [],
       "environment": [
         "REDMINE_BASE_URL"
       ],
-      "timeoutMs": 3600000,
+      "timeoutMs": 60000,
+      "output": "json",
       "exitCodes": {
-        "0": "complete"
+        "0": "success"
+      },
+      "effect": "read",
+      "variants": {
+        "issue": {
+          "legacy": "issue-get",
+          "args": [
+            "issue-get",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "classificationId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--classification-id",
+              "min": 1
+            }
+          },
+          "output": "text"
+        },
+        "issue-replies": {
+          "args": [
+            "issue-journals",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "userId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--user-id",
+              "min": 1
+            },
+            "journalId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--journal-id",
+              "min": 1
+            },
+            "startDate": {
+              "type": "string",
+              "required": false,
+              "flag": "--start-date"
+            },
+            "endDate": {
+              "type": "string",
+              "required": false,
+              "flag": "--end-date"
+            },
+            "timezone": {
+              "type": "string",
+              "required": false,
+              "flag": "--timezone"
+            },
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1
+            }
+          }
+        },
+        "issue-relations": {
+          "args": [
+            "issue-relations",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            }
+          }
+        },
+        "issues": {
+          "legacy": "issue-list",
+          "args": [
+            "issue-list",
+            "--no-cache"
+          ],
+          "parameters": {
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1,
+              "max": 100
+            },
+            "offset": {
+              "type": "integer",
+              "required": false,
+              "flag": "--offset",
+              "min": 0
+            },
+            "projectId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--project-id",
+              "min": 1
+            },
+            "assignedToId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--assigned-to-id",
+              "min": 1
+            },
+            "trackerId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--tracker-id",
+              "min": 1
+            },
+            "fixedVersionId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--fixed-version-id",
+              "min": 1
+            },
+            "statusId": {
+              "type": "string",
+              "required": false,
+              "flag": "--status-id"
+            }
+          },
+          "output": "text"
+        },
+        "issue-search": {
+          "legacy": "issue-search",
+          "args": [
+            "issue-search",
+            "--no-cache"
+          ],
+          "parameters": {
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1,
+              "max": 100
+            },
+            "offset": {
+              "type": "integer",
+              "required": false,
+              "flag": "--offset",
+              "min": 0
+            },
+            "q": {
+              "type": "string",
+              "required": true,
+              "flag": "--q"
+            },
+            "allWords": {
+              "type": "string",
+              "required": false,
+              "flag": "--all-words",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "titlesOnly": {
+              "type": "string",
+              "required": false,
+              "flag": "--titles-only",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "openIssues": {
+              "type": "string",
+              "required": false,
+              "flag": "--open-issues",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "attachments": {
+              "type": "string",
+              "required": false,
+              "flag": "--attachments",
+              "enum": [
+                "0",
+                "1",
+                "only"
+              ]
+            }
+          },
+          "output": "text"
+        },
+        "issue-fields": {
+          "legacy": "issue-create-options",
+          "args": [
+            "issue-create-options",
+            "--no-cache"
+          ],
+          "parameters": {
+            "projectId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--project-id",
+              "min": 1
+            },
+            "trackerId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--tracker-id",
+              "min": 1
+            },
+            "field": {
+              "type": "string",
+              "required": false,
+              "flag": "--field"
+            }
+          },
+          "environment": [
+            "REDMINE_BASE_URL",
+            "REDMINE_API_KEY"
+          ],
+          "timeoutMs": 120000
+        },
+        "issue-statuses": {
+          "legacy": "issue-status-list",
+          "args": [
+            "issue-status-list",
+            "--no-cache"
+          ],
+          "parameters": {},
+          "output": "text"
+        },
+        "issue-status-search": {
+          "legacy": "issue-status-search",
+          "args": [
+            "issue-status-search",
+            "--no-cache"
+          ],
+          "parameters": {
+            "q": {
+              "type": "string",
+              "required": true,
+              "flag": "--q"
+            }
+          },
+          "output": "text"
+        },
+        "trackers": {
+          "legacy": "tracker-list",
+          "args": [
+            "tracker-list",
+            "--no-cache"
+          ],
+          "parameters": {},
+          "output": "text"
+        },
+        "author-replies": {
+          "legacy": "reply-period",
+          "args": [
+            "reply-period",
+            "--no-cache"
+          ],
+          "parameters": {
+            "userId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--user-id",
+              "min": 1
+            },
+            "startDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--start-date"
+            },
+            "endDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--end-date"
+            },
+            "timezone": {
+              "type": "string",
+              "required": true,
+              "flag": "--timezone"
+            }
+          },
+          "timeoutMs": 120000
+        },
+        "activity-summary": {
+          "legacy": "activity-period",
+          "args": [
+            "activity-period",
+            "--no-cache"
+          ],
+          "parameters": {
+            "userId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--user-id",
+              "min": 1
+            },
+            "startDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--start-date"
+            },
+            "endDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--end-date"
+            },
+            "timezone": {
+              "type": "string",
+              "required": true,
+              "flag": "--timezone"
+            }
+          },
+          "timeoutMs": 120000
+        },
+        "activity-log": {
+          "legacy": "activity-list",
+          "args": [
+            "activity-list",
+            "--no-cache"
+          ],
+          "parameters": {
+            "userId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--user-id",
+              "min": 1
+            },
+            "startDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--start-date"
+            },
+            "endDate": {
+              "type": "string",
+              "required": false,
+              "flag": "--end-date"
+            },
+            "timezone": {
+              "type": "string",
+              "required": true,
+              "flag": "--timezone"
+            }
+          },
+          "output": "text"
+        },
+        "project": {
+          "legacy": "project-get",
+          "args": [
+            "project-get",
+            "--no-cache"
+          ],
+          "parameters": {
+            "projectId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--project-id",
+              "min": 1
+            }
+          },
+          "output": "text"
+        },
+        "projects": {
+          "legacy": "project-list",
+          "args": [
+            "project-list",
+            "--no-cache"
+          ],
+          "parameters": {
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1,
+              "max": 100
+            },
+            "offset": {
+              "type": "integer",
+              "required": false,
+              "flag": "--offset",
+              "min": 0
+            }
+          },
+          "output": "text"
+        },
+        "versions": {
+          "legacy": "version-list",
+          "args": [
+            "version-list",
+            "--no-cache"
+          ],
+          "parameters": {
+            "projectId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--project-id",
+              "min": 1
+            }
+          }
+        },
+        "version-search": {
+          "legacy": "version-search",
+          "args": [
+            "version-search",
+            "--no-cache"
+          ],
+          "parameters": {
+            "q": {
+              "type": "string",
+              "required": true,
+              "flag": "--q"
+            }
+          },
+          "output": "text"
+        },
+        "wiki-page": {
+          "legacy": "wiki-get",
+          "args": [
+            "wiki-get",
+            "--no-cache"
+          ],
+          "parameters": {
+            "projectIdentifier": {
+              "type": "string",
+              "required": true,
+              "flag": "--project-identifier"
+            },
+            "title": {
+              "type": "string",
+              "required": true,
+              "flag": "--title"
+            }
+          },
+          "output": "text"
+        },
+        "wiki-pages": {
+          "legacy": "wiki-list",
+          "args": [
+            "wiki-list",
+            "--no-cache"
+          ],
+          "parameters": {
+            "projectIdentifier": {
+              "type": "string",
+              "required": true,
+              "flag": "--project-identifier"
+            }
+          },
+          "output": "text"
+        },
+        "wiki-search": {
+          "legacy": "wiki-search",
+          "args": [
+            "wiki-search",
+            "--no-cache"
+          ],
+          "parameters": {
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1,
+              "max": 100
+            },
+            "offset": {
+              "type": "integer",
+              "required": false,
+              "flag": "--offset",
+              "min": 0
+            },
+            "q": {
+              "type": "string",
+              "required": true,
+              "flag": "--q"
+            },
+            "allWords": {
+              "type": "string",
+              "required": false,
+              "flag": "--all-words",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "titlesOnly": {
+              "type": "string",
+              "required": false,
+              "flag": "--titles-only",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "openIssues": {
+              "type": "string",
+              "required": false,
+              "flag": "--open-issues",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "attachments": {
+              "type": "string",
+              "required": false,
+              "flag": "--attachments",
+              "enum": [
+                "0",
+                "1",
+                "only"
+              ]
+            }
+          },
+          "output": "text"
+        },
+        "time-entries": {
+          "legacy": "time-entry-list",
+          "args": [
+            "time-entry-list",
+            "--no-cache"
+          ],
+          "parameters": {
+            "startDate": {
+              "type": "string",
+              "required": false,
+              "flag": "--start-date"
+            },
+            "endDate": {
+              "type": "string",
+              "required": false,
+              "flag": "--end-date"
+            },
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1,
+              "max": 100
+            },
+            "offset": {
+              "type": "integer",
+              "required": false,
+              "flag": "--offset",
+              "min": 0
+            },
+            "userId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--user-id",
+              "min": 1
+            },
+            "projectId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--project-id",
+              "min": 1
+            },
+            "issueId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--issue-id",
+              "min": 1
+            }
+          },
+          "output": "text"
+        },
+        "time-report": {
+          "legacy": "time-entry-period",
+          "args": [
+            "time-entry-period",
+            "--no-cache"
+          ],
+          "parameters": {
+            "userId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--user-id",
+              "min": 1
+            },
+            "startDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--start-date"
+            },
+            "endDate": {
+              "type": "string",
+              "required": true,
+              "flag": "--end-date"
+            }
+          },
+          "timeoutMs": 120000
+        },
+        "time-activities": {
+          "legacy": "time-entry-activity-list",
+          "args": [
+            "time-entry-activity-list",
+            "--no-cache"
+          ],
+          "parameters": {},
+          "output": "text"
+        },
+        "user": {
+          "legacy": "user-get",
+          "args": [
+            "user-get",
+            "--no-cache"
+          ],
+          "parameters": {
+            "userId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--user-id",
+              "min": 1
+            }
+          },
+          "output": "text"
+        },
+        "user-search": {
+          "legacy": "user-search",
+          "args": [
+            "user-search",
+            "--no-cache"
+          ],
+          "parameters": {
+            "limit": {
+              "type": "integer",
+              "required": false,
+              "flag": "--limit",
+              "min": 1,
+              "max": 100
+            },
+            "offset": {
+              "type": "integer",
+              "required": false,
+              "flag": "--offset",
+              "min": 0
+            },
+            "q": {
+              "type": "string",
+              "required": true,
+              "flag": "--q"
+            },
+            "status": {
+              "type": "integer",
+              "required": false,
+              "flag": "--status",
+              "min": 1,
+              "max": 3
+            }
+          },
+          "output": "text"
+        },
+        "current-user": {
+          "legacy": "user-my-id",
+          "args": [
+            "user-my-id",
+            "--no-cache"
+          ],
+          "parameters": {},
+          "output": "text"
+        }
+      }
+    },
+    "create": {
+      "description": "Create an issue, reply or time entry. Attachment and image files are created locally. Activity archives are created locally.",
+      "program": "node",
+      "script": "cli.js",
+      "args": [],
+      "parameters": {},
+      "commands": [],
+      "environment": [
+        "REDMINE_BASE_URL"
+      ],
+      "timeoutMs": 60000,
+      "output": "json",
+      "exitCodes": {
+        "0": "success"
+      },
+      "effect": "remote-write",
+      "variants": {
+        "issue": {
+          "legacy": "issue-create",
+          "args": [
+            "issue-create",
+            "--no-cache"
+          ],
+          "parameters": {
+            "projectId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--project-id",
+              "min": 1
+            },
+            "subject": {
+              "type": "string",
+              "required": true,
+              "flag": "--subject"
+            },
+            "description": {
+              "type": "string",
+              "required": false,
+              "flag": "--description"
+            },
+            "descriptionFile": {
+              "type": "string",
+              "required": false,
+              "flag": "--description-file",
+              "file": true
+            },
+            "customFieldsFile": {
+              "type": "string",
+              "required": false,
+              "flag": "--custom-fields-file",
+              "file": true
+            },
+            "trackerId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--tracker-id",
+              "min": 1
+            },
+            "assignedToId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--assigned-to-id",
+              "min": 1
+            },
+            "statusId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--status-id",
+              "min": 1
+            },
+            "priorityId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--priority-id",
+              "min": 1
+            },
+            "fixedVersionId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--fixed-version-id",
+              "min": 1
+            },
+            "parentIssueId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--parent-issue-id",
+              "min": 1
+            }
+          },
+          "environment": [
+            "REDMINE_BASE_URL",
+            "REDMINE_API_KEY"
+          ],
+          "timeoutMs": 120000
+        },
+        "reply": {
+          "legacy": "issue-reply",
+          "args": [
+            "issue-reply",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "notes": {
+              "type": "string",
+              "required": false,
+              "flag": "--notes"
+            },
+            "notesFile": {
+              "type": "string",
+              "required": false,
+              "flag": "--notes-file",
+              "file": true
+            }
+          },
+          "environment": [
+            "REDMINE_BASE_URL",
+            "REDMINE_API_KEY"
+          ],
+          "timeoutMs": 120000
+        },
+        "time-entry": {
+          "legacy": "time-entry-create",
+          "args": [
+            "time-entry-create",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "hours": {
+              "type": "number",
+              "required": true,
+              "flag": "--hours",
+              "min": 0.001
+            },
+            "activityId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--activity-id",
+              "min": 1
+            },
+            "spentOn": {
+              "type": "string",
+              "required": true,
+              "flag": "--spent-on"
+            },
+            "comments": {
+              "type": "string",
+              "required": true,
+              "flag": "--comments"
+            }
+          }
+        },
+        "attachment-file": {
+          "legacy": "attachment-download",
+          "args": [
+            "attachment-download",
+            "--no-cache"
+          ],
+          "parameters": {
+            "attachmentId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--attachment-id",
+              "min": 1
+            },
+            "output": {
+              "type": "string",
+              "required": true,
+              "flag": "--output"
+            }
+          },
+          "effect": "local-write"
+        },
+        "issue-image-files": {
+          "legacy": "issue-images",
+          "args": [
+            "issue-images",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "outputDir": {
+              "type": "string",
+              "required": true,
+              "flag": "--output-dir"
+            }
+          },
+          "effect": "local-write"
+        },
+        "activity-archive": {
+          "args": [
+            "activity-archive"
+          ],
+          "parameters": {
+            "config": {
+              "type": "string",
+              "required": true,
+              "flag": "--config",
+              "file": true
+            },
+            "output": {
+              "type": "string",
+              "required": true,
+              "flag": "--output"
+            }
+          },
+          "effect": "local-write",
+          "timeoutMs": 3600000,
+          "output": "json"
+        }
+      }
+    },
+    "update": {
+      "description": "Update a single issue, optionally adding a reply.",
+      "program": "node",
+      "script": "cli.js",
+      "args": [],
+      "parameters": {},
+      "commands": [],
+      "environment": [
+        "REDMINE_BASE_URL"
+      ],
+      "timeoutMs": 60000,
+      "output": "json",
+      "exitCodes": {
+        "0": "success"
+      },
+      "effect": "remote-write",
+      "variants": {
+        "issue": {
+          "legacy": "issue-update",
+          "args": [
+            "issue-update",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "subject": {
+              "type": "string",
+              "required": false,
+              "flag": "--subject"
+            },
+            "description": {
+              "type": "string",
+              "required": false,
+              "flag": "--description"
+            },
+            "descriptionFile": {
+              "type": "string",
+              "required": false,
+              "flag": "--description-file",
+              "file": true
+            },
+            "customFieldsFile": {
+              "type": "string",
+              "required": false,
+              "flag": "--custom-fields-file",
+              "file": true
+            },
+            "trackerId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--tracker-id",
+              "min": 1
+            },
+            "assignedToId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--assigned-to-id",
+              "min": 1
+            },
+            "statusId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--status-id",
+              "min": 1
+            },
+            "priorityId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--priority-id",
+              "min": 1
+            },
+            "fixedVersionId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--fixed-version-id",
+              "min": 1
+            },
+            "parentIssueId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--parent-issue-id",
+              "min": 1
+            },
+            "notes": {
+              "type": "string",
+              "required": false,
+              "flag": "--notes"
+            },
+            "notesFile": {
+              "type": "string",
+              "required": false,
+              "flag": "--notes-file",
+              "file": true
+            }
+          },
+          "environment": [
+            "REDMINE_BASE_URL",
+            "REDMINE_API_KEY"
+          ],
+          "timeoutMs": 180000
+        }
+      }
+    },
+    "delete": {
+      "description": "Delete one verified issue without children. Requires exact subject and update timestamp.",
+      "program": "node",
+      "script": "cli.js",
+      "args": [],
+      "parameters": {},
+      "commands": [],
+      "environment": [
+        "REDMINE_BASE_URL"
+      ],
+      "timeoutMs": 60000,
+      "output": "json",
+      "exitCodes": {
+        "0": "success"
+      },
+      "effect": "remote-write",
+      "variants": {
+        "issue": {
+          "args": [
+            "issue-delete",
+            "--no-cache"
+          ],
+          "parameters": {
+            "issueId": {
+              "type": "integer",
+              "required": true,
+              "flag": "--issue-id",
+              "min": 1
+            },
+            "expectedSubject": {
+              "type": "string",
+              "required": true,
+              "flag": "--expected-subject"
+            },
+            "expectedUpdatedOn": {
+              "type": "string",
+              "required": true,
+              "flag": "--expected-updated-on"
+            }
+          },
+          "environment": [
+            "REDMINE_BASE_URL",
+            "REDMINE_API_KEY"
+          ]
+        }
       }
     }
   }

@@ -12,13 +12,13 @@
 
 ## 1. 先查已登记工时和工单活动
 
-在授权范围内先读 `toolkit skill redmine`。执行 `toolkit run redmine user-my-id` 确认并注明账号。以下查询使用同一账号和期间，起止日期均包含在内。
+在授权范围内先读 `toolkit skill redmine`。使用 `toolkit run redmine read --input user.json` 确认并注明账号，`user.json` 内容为 `{"resource":"current-user"}`。以下查询使用同一账号和期间，起止日期均包含在内。
 
 | 查询 | 输入 JSON 字段 | 核对重点 |
 | --- | --- | --- |
-| `toolkit run redmine time-entry-period --input period.json` | `userId`、`startDate`、`endDate` | 按 `spent_on` 而非 `created_on` 自动分页。核对身份、日期及外层 `ok`、`complete` 和 `data.complete`，只汇总完整的 `data.records` |
-| `toolkit run redmine activity-period --input activity.json` | 同上，另加 `timezone` | 核对 `data.identity`、`data.period`、`data.coverage.complete`。按本地日期和 `journalId` 整理，仅覆盖当前指派且可见的工单。标明 `limitations` 和 `errors` |
-| `toolkit run redmine issue-get --input issue.json` | `issueId` | 去重查询工时、活动及后续旁证涉及的工单，核对项目、主题、类型、状态、作者和统计期历史。私下过滤，不打印整份历史 |
+| `toolkit run redmine read --input period.json` | `"resource":"time-report"`、`userId`、`startDate`、`endDate` | 按 `spent_on` 而非 `created_on` 自动分页。核对身份、日期及外层 `ok`、`complete` 和 `data.complete`，只汇总完整的 `data.records` |
+| `toolkit run redmine read --input activity.json` | `"resource":"activity-summary"`、`userId`、`startDate`、`endDate`、`timezone` | 核对 `data.identity`、`data.period`、`data.coverage.complete`。按本地日期和 `journalId` 整理，仅覆盖当前指派且可见的工单。标明 `limitations` 和 `errors` |
+| `toolkit run redmine read --input issue.json` | `"resource":"issue"`、`issueId` | 去重查询工时、活动及后续旁证涉及的工单，核对项目、主题、类型、状态、作者和统计期历史。私下过滤，不打印整份历史 |
 
 已登记工时不完整或来源被排除时，不推算缺口或登记。活动查询不默认跳过；失败时只能提出注明限制的低置信度建议，写入前须让用户知悉缺口并重新确认明细。
 
@@ -42,7 +42,7 @@ toolkit run personal-work pi-activity --input pi.json --dry-run
 
 仅从指定仓库、当前目录及统计期工作会话识别仓库，用 remote、工单或 MR 佐证归属。按所选时区查期间内 `git log --all`；`--author` 是模式匹配，再按姓名、邮箱精确核对。区分提交日期与原作者日期，按补丁、工单和主题去重 rebase、cherry-pick 和多份克隆。
 
-先读 `toolkit resource gitlab references/query/guide.md`，只读查看已识别工作项目的 MR、评论及合并时间。新增候选工单回查详情，作者不明待确认。不能仅因打开过仓库就认定工作归属。
+先读 `toolkit resource gitlab references/query.md`，只读查看已识别工作项目的 MR、评论及合并时间。新增候选工单回查详情，作者不明待确认。不能仅因打开过仓库就认定工作归属。
 
 ### 钉钉与用户补充
 
@@ -59,4 +59,4 @@ toolkit run personal-work pi-activity --input pi.json --dry-run
 
 先列统计期、时区、目标、已登记数及每日缺口，再附活动与旁证摘要、建议明细、预计每日和周总数。未知项标待确认，单列无活动、未分配、周末及覆盖限制。
 
-仅分析时直接交付，不询问登记批准。用户要求登记但尚未批准完整批次时再询问；登记前核对完整批次并复用本轮已有的明确批准，未批准时先展示并等待确认。明细变化须重新核对和批准。写入前必须用 `toolkit resource personal-work references/timesheet/registration.md` 读取[登记与回读流程](registration.md)。部分失败或结果不明立即停止，禁止重放整个批次。
+仅分析时直接交付，不询问登记批准。用户要求登记但尚未批准完整批次时再询问；登记前核对完整批次并复用本轮已有的明确批准，未批准时先展示并等待确认。明细变化须重新核对和批准。写入前必须用 `toolkit resource personal-work references/timesheet/registration.md` 读取[登记与回读流程](timesheet/registration.md)。部分失败或结果不明立即停止，禁止重放整个批次。

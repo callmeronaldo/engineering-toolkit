@@ -9,7 +9,7 @@ import { projectRoot } from '../../cli/main.mjs';
 const read = relative => fs.readFileSync(path.join(projectRoot, relative), 'utf8');
 
 test('timesheet starts collection without requiring targets and preserves authorization boundaries', () => {
-  const guide = read('src/tools/personal-work/references/timesheet/guide.md');
+  const guide = read('src/tools/personal-work/references/timesheet.md');
   const entry = read('src/skills/engineering-toolkit/SKILL.md');
   const action = JSON.parse(read('src/tools/personal-work/tool.json')).actions['pi-activity'];
   assert.match(guide, /先收集证据和已登记工时/);
@@ -24,9 +24,12 @@ test('timesheet starts collection without requiring targets and preserves author
   assert.match(guide, /预览摘要不等于授权/);
   assert.match(entry, /用户排除来源或只查看指引时不得采集/);
   assert.match(guide, /写入前必须用 `toolkit resource personal-work references\/timesheet\/registration.md`/);
-  assert(!guide.includes('toolkit run redmine time-entry-create'));
+  assert.doesNotMatch(guide, /toolkit run redmine (?!read\b)/);
+  for (const resource of ['current-user', 'time-report', 'activity-summary', 'issue']) {
+    assert(guide.includes(`"resource":"${resource}"`), resource);
+  }
   const registration = read('src/tools/personal-work/references/timesheet/registration.md');
-  assert.match(registration, /time-entry-period[\s\S]*time-entry-create[^\n]*--dry-run[\s\S]*--confirm <digest>/);
+  assert.match(registration, /"resource":"time-report"[\s\S]*"resource":"time-entry"[\s\S]*toolkit run redmine create[^\n]*--dry-run[\s\S]*--confirm <digest>/);
   assert.match(registration, /data\.time_entry\.id[\s\S]*不自动重发[\s\S]*回读验证后/);
   assert.equal(action.effect, 'private-read');
   assert.equal(action.parameters.root.required, false);

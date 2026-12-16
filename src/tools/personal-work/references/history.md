@@ -4,9 +4,9 @@
 
 ## 1. 确定性采集
 
-每次使用一个新的绝对输出文件路径（父目录已存在、位于 toolkit 工作树之外）。配置文件须由操作者审核；动作属于 local-write，按原 CLI 契约预览与确认。示例输入包含 config（JSON 配置文件路径）和 output（新文件路径）。先通过 info 查看动作契约，使用同一 toolkit 状态。
+每次使用一个新的绝对输出文件路径（父目录已存在、位于 toolkit 工作树之外）。配置文件须由操作者审核；动作属于 local-write，按原 CLI 契约预览与确认。示例输入包含 config（JSON 配置文件路径）和 output（新文件路径）。Redmine 另需 resource: "activity-archive"，通过 toolkit run redmine create --input request.json 执行；其他动作名称不变。先通过 info 查看动作契约，使用同一 toolkit 状态。
 
-- Redmine：toolkit info redmine history-export。配置 instance（稳定匿名实例标识）、projectIds、userIds、includeText。枚举授权项目全部状态的工单、本人历史经办和 Journal、工时；不限制日期，复用 Redmine GET client。项目须显式允许枚举工单及 Journal，不得无差别扫描组织。只保存本人相关工单、本人 Journal 与涉及本人的转派记录。
+- Redmine：toolkit info redmine create.activity-archive。配置 instance（稳定匿名实例标识）、projectIds、userIds、includeText。枚举授权项目全部状态的工单、本人历史经办和 Journal、工时；不限制日期，复用 Redmine GET client。项目须显式允许枚举工单及 Journal，不得无差别扫描组织。只保存本人相关工单、本人非私密 Journal 与涉及本人的非私密转派记录。
 - GitLab：toolkit info gitlab history-export。配置 instance、host（明确 glab 主机名）、projectIds、userIds、authorEmails、includeText。通过现有 glab 认证执行 GET，逐页取全状态 MR、Issue、Discussion 及可见 refs 的 commits，按明确身份保留活动。author email 只提供归属候选，不能证明独立贡献。已删除 refs、权限缺失、历史事件保留限制无法恢复；暂不收集完整 diff 或 Events。
 - Pi：toolkit info personal-work pi-history-export。配置 instance、roots（明确授权会话根目录）、projectRoots（工作目录白名单，绝对路径）、includeText、includeToolText（默认 false）。递归解析 JSONL，保存 Session/Entry/parentId 及全部可解析分支，保留未知时间，不按修改时间筛选。工具参数与非文本内容不复制；工具结果文本须单独批准。
 - DingTalk：toolkit info personal-work dingtalk-history-export。仅支持已授权、可直接读取的 JSON/JSONL 导出文件。配置 instance、conversationIds（字符串白名单）、files（path、format、可选 recordsKey、fields 映射 conversation/sender/text，及可选 id/timestamp/replyTo/type）、includeText。禁止读取加密缓存、提取密钥、绕过认证或导出其他人的私人通信。未知格式报告缺口，另行评估官方导出。

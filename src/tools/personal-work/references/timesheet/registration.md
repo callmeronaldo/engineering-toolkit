@@ -1,19 +1,20 @@
 # Redmine 工时登记与回读
 
-仅处理用户明确要求登记的批次。按[周工时指引](guide.md)核实授权、身份、期间和证据。仅说“帮我登记”不等于批准明细，CLI 摘要也不是批准。
+仅处理用户明确要求登记的批次。按[周工时指引](../timesheet.md)核实授权、身份、期间和证据。仅说“帮我登记”不等于批准明细，CLI 摘要也不是批准。
 
 ## 写入前
 
-1. 读取 `toolkit skill redmine` 和 `toolkit info redmine time-entry-create`（已读且仍适用则复用）。核对目标实例、账号以及逐条展示并获批准的日期、Issue、活动、小时和完整备注。任一内容改变后重新核对整批，不能沿用旧批准。活动查询失败时须说明限制并取得针对明细的新确认。
+1. 读取 `toolkit skill redmine` 和 `toolkit info redmine create.time-entry`（已读且仍适用则复用）。核对目标实例、账号以及逐条展示并获批准的日期、Issue、活动、小时和完整备注。任一内容改变后重新核对整批，不能沿用旧批准。活动查询失败时须说明限制并取得针对明细的新确认。
 2. 对整批做无写入校验：`spentOn` 是期间内有效日期，`issueId`、`activityId` 属于目标实例，`hours` 为正数，`comments` 非空。核对每日与周合计。使用结构化 JSON 和参数数组，不用 `eval` 拼命令。
-3. 用 `toolkit run redmine time-entry-period --input period.json` 重查同一身份和期间，核对外层 `ok`、`complete` 和 `data.complete`。认证、网络或分页失败均停止；新增记录与批次冲突则先重新确认。
+3. 用 `toolkit run redmine read --input period.json`（`"resource":"time-report"`）重查同一身份和期间，核对外层 `ok`、`complete` 和 `data.complete`。认证、网络或分页失败均停止；新增记录与批次冲突则先重新确认。
 
 ## 逐条提交
 
 按批准顺序串行预览并核对每条请求：
 
 ```bash
-toolkit run redmine time-entry-create --input approved-entry.json --dry-run
+# approved-entry.json 包含 "resource":"time-entry" 和本条已批准的工时字段
+toolkit run redmine create --input approved-entry.json --dry-run
 ```
 
 确认目标、输入和副作用仍在批准范围后，保持工作目录、状态、输入及环境不变，将 `--dry-run` 换为 `--confirm <digest>`。检查退出码和外层结果，按 JSON 读取 `data.time_entry.id`，逐项比对日期、Issue、活动、小时及完整备注。私下保存成功响应和 ID。

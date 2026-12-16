@@ -26,14 +26,19 @@ Commands:
   issue-search
   tracker-list
   issue-get
+  issue-journals
+  issue-relations
   issue-create-options
   issue-create
   issue-update
+  issue-delete
   issue-reply
   issue-images
   issue-list
   activity-list
   activity-period
+  activity-archive
+  reply-period
   wiki-search
   wiki-get
   wiki-list
@@ -93,6 +98,10 @@ function formatOutput(result) {
 }
 
 const COMMANDS = {
+  "activity-archive": async args => {
+    const { exportHistory } = await import("./history-export.mjs");
+    await exportHistory(args.config, args.output);
+  },
   "project-list": projects.handleProjectList,
   "project-get": projects.handleProjectGet,
   "version-list": projects.listVersions,
@@ -101,14 +110,18 @@ const COMMANDS = {
   "issue-status-search": issues.searchIssueStatuses,
   "issue-search": issues.handleIssueSearch,
   "issue-get": issues.handleIssueGet,
+  "issue-journals": reports.handleIssueJournals,
+  "issue-relations": issues.handleIssueRelations,
   "issue-create-options": issues.handleIssueCreateOptions,
   "issue-create": issues.handleIssueCreate,
   "issue-update": issues.handleIssueUpdate,
+  "issue-delete": issues.handleIssueDelete,
   "issue-reply": issues.handleIssueReply,
   "issue-images": attachments.downloadIssueImages,
   "issue-list": issues.handleIssueList,
   "activity-list": reports.handleActivityList,
   "activity-period": reports.handleActivityPeriod,
+  "reply-period": args => reports.handleActivityPeriod(args, { repliesOnly: true }),
   "wiki-search": wiki.handleWikiSearch,
   "wiki-get": wiki.handleWikiPageGet,
   "wiki-list": wiki.handleWikiList,

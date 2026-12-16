@@ -28,7 +28,7 @@ metadata:
 用户指定或排除的数据源和输出方式优先。只核对所选来源需要的信息；已明确的信息不重复追问，缺少非关键资料时先完成其他可做的工作并说明限制。
 
 1. 统计区间：按请求确定开始日期和结束日期，优先使用用户指定的 IANA 时区，否则使用可确定的本机时区并说明；无法确定统计期或所需时区时才询问。
-2. 使用 Redmine 时，通过 `toolkit run redmine user-my-id` 核对当前账号；用户指定其他账号时以其要求为准。
+2. 使用 Redmine 时，通过 `toolkit run redmine read --input user.json` 核对当前账号，`user.json` 内容为 `{"resource":"current-user"}`；用户指定其他账号时以其要求为准。
 3. 使用 Git 或 GitLab 时，从已识别仓库配置、登录状态及可用证据核对候选身份、项目和主线；不同来源的身份不自动等同，无法可靠归属的内容标为待确认，不阻塞其他来源。
 4. 统计个人代码或多人合入时明确归属口径，不把整个多人 MR 自动算作个人独立代码。
 5. 按用户要求选择输出风格；只有需要写入文件时才确定目标路径。
@@ -53,7 +53,7 @@ metadata:
 当需要访问 Redmine 或 GitLab 时，先使用以下 Skill：
 
 - Redmine 查询使用 `toolkit skill redmine`；
-- GitLab 查询使用 `toolkit resource gitlab references/query/guide.md`。
+- GitLab 查询使用 `toolkit resource gitlab references/query.md`。
 
 如果 `glab` 不可用，先确认目标 API host 和可用认证，再使用 GitLab API GET；不要假定旧的 `GITLAB_API_URL` / `GITLAB_PERSONAL_ACCESS_TOKEN` 环境变量仍存在。不要为获取 token 打印完整配置文件或环境。
 
@@ -69,11 +69,11 @@ metadata:
 
 ### 2. 收集 Redmine activity
 
-按期间读取结构化活动，核对 `data.identity`、`data.period` 和 `data.coverage`，按 `journalId` 去重。`fields` 只表明字段变化，判断状态终值或核对截断评论时回查 `issue-get`：
+按期间读取结构化活动，核对 `data.identity`、`data.period` 和 `data.coverage`，按 `journalId` 去重。`fields` 只表明字段变化，判断状态终值或核对截断评论时用 `read` 查询 `issue`（指定 `issueId`）。
 
 ```bash
-toolkit run redmine activity-period --input activity-query.json
-# JSON 包含 userId、startDate、endDate 和 timezone；先核对目标和查询覆盖限制
+# JSON 包含 "resource":"activity-summary"、userId、startDate、endDate 和 timezone
+toolkit run redmine read --input activity-query.json
 ```
 
 Redmine 资料通过 `toolkit resource redmine <相对路径>` 获取，不假定全局 Skill 目录。
@@ -92,7 +92,7 @@ Redmine 资料通过 `toolkit resource redmine <相对路径>` 获取，不假�
 
 工时用来识别技术支持 / POC / 现场排查类工作，以及统计支持工时。
 
-与周工时共用 `toolkit run redmine time-entry-period --input period.json`。输入已核对的 `userId`、`startDate` 和 `endDate`（YYYY-MM-DD，按 `spent_on` 含首尾）。核对外层 `ok`、`complete` 和 `data.complete`，使用 `data.records`；分页不完整时标注缺口，不输出完整期间总数。
+与周工时共用 `toolkit run redmine read --input period.json`。指定 `"resource":"time-report"`，输入已核对的 `userId`、`startDate` 和 `endDate`（YYYY-MM-DD，按 `spent_on` 含首尾）。核对外层 `ok`、`complete` 和 `data.complete`，使用 `data.records`；分页不完整时标注缺口，不输出完整期间总数。
 
 对每条工时记录保留：
 

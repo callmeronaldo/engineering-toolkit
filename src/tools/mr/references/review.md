@@ -2,7 +2,7 @@
 
 新审阅只在固定快照上分析，保存摘要和未批准草稿。**不修改被审阅内容，不处理或解决既有评论，不向远端写入。**
 
-若用户批准或要求发布已有草稿，先用 `toolkit resource mr references/review/references/comment-publishing.md` 读取[批准与发布流程](references/comment-publishing.md)，并按[动作契约](references/script-usage.md)操作。不要重新审阅或创建 worktree。目标、快照或条目不明时先询问。
+若用户批准或要求发布已有草稿，先用 `toolkit resource mr references/review/comment-publishing.md` 读取[批准与发布流程](review/comment-publishing.md)，并按[动作契约](review/script-usage.md)操作。不要重新审阅或创建 worktree。目标、快照或条目不明时先询问。
 
 ## 1. 固定身份和证据
 
@@ -42,7 +42,7 @@
 结合目标 README、配置、入口、引用和完整 diff 分类，混合变更分别审。覆盖直接受影响但未修改的调用方、配置、迁移或关联页面。比较 base/head，主动寻找反证；确认缺陷须给出可达场景、违反的契约或事实及具体后果。评论和需求不能证明实现。
 
 - **代码**：读取 `toolkit skill code review`，沿入口、调用链、输入输出、状态、副作用、失败及清理路径核实。模块不可用时停止对应步骤，不用旧副本。
-- **C/C++**：另读 `toolkit resource code references/review/references/cpp.md`、`toolkit resource code references/cpp/references/style.md` 和 `toolkit resource code references/cpp/references/shell-tools.md`。核对数据一致性、所有权、并发、取消重试和平台兼容。
+- **C/C++**：另读 `toolkit resource code references/review/cpp.md`、`toolkit resource code references/cpp/style.md` 和 `toolkit resource code references/cpp/shell-tools.md`。核对数据一致性、所有权、并发、取消重试和平台兼容。
 - **Python 自动化**：核对 CLI/CI、配置优先级、依赖与导入、超时及错误传播。跟踪 runner、fixture、断言、报告和清理，检查并行冲突、异常吞没、skip/xfail、重试假通过；以业务终态而非返回码判断。非测试脚本按实际职责审。
 - **文档**：按读者、版本、平台和权限逐步核对命令、路径、默认值、示例、警告、升级回退、破坏风险及链接、锚点、图片和 include。区分未来设计与操作事实，版本不符待确认；错命令和漏关键步骤属于正确性问题。纯文档不套代码流程，不盲跑示例。
 
@@ -68,7 +68,7 @@
 <!-- BODY END <评论ID> -->
 ```
 
-只发送标记之间的原文，保留换行；标记冲突则换 ID，边界不明不得发布。需要可应用替换时先读 `toolkit resource mr references/review/references/script-usage.md`，用新侧行内 `suggestion`，不自动应用。`review-comment/approved.md` 缺失时只建空清单；保留人工内容，不自行复制草稿为批准项。
+只发送标记之间的原文，保留换行；标记冲突则换 ID，边界不明不得发布。需要可应用替换时先读 `toolkit resource mr references/review/script-usage.md`，用新侧行内 `suggestion`，不自动应用。`review-comment/approved.md` 缺失时只建空清单；保留人工内容，不自行复制草稿为批准项。
 
 文件、编辑和摘要均不是批准。仅批准正文不发送；用户核对精确目标、快照、位置、类型和正文后，可一次明确批准必要本地记录和发送。必须按批准与发布流程预览、核验凭据和发送记录，不绕过防重发检查。发布评论不授权批准 MR、合并或解决讨论。
 

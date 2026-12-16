@@ -109,13 +109,7 @@ function writeVersionCache(cacheDir, cachePath, payload) {
   fs.writeFileSync(cachePath, JSON.stringify(payload, null, 2));
 }
 
-async function listVersions() {
-  const { cacheDir, cachePath } = getVersionCachePath();
-  const cached = process.argv.includes("--no-cache") ? null : readVersionCache(cachePath);
-  if (cached) {
-    return cached;
-  }
-
+async function listProjects() {
   const projects = [];
   const limit = 100;
   let offset = 0;
@@ -134,12 +128,26 @@ async function listVersions() {
     offset += batch.length;
   }
 
+  return projects;
+}
+
+async function listVersions({ project_id: id } = {}) {
+  if (id !== undefined && (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+    throw new Error("Expected a positive integer for project_id.");
+  }
+  const useCache = id === undefined && !process.argv.includes("--no-cache");
+  const { cacheDir, cachePath } = getVersionCachePath();
+  const cached = useCache && readVersionCache(cachePath);
+  if (cached) return cached;
+
+  const projects = id === undefined ? await listProjects() : [{ id }];
   const versionMap = {};
   for (const project of projects) {
     const projectId = project.identifier || project.id;
     if (!projectId) continue;
     const versions = await request("GET", `/projects/${projectId}/versions.json`);
-    for (const version of versions.versions || []) {
+    if (!Array.isArray(versions.versions)) throw new Error("Incomplete project version metadata.");
+    for (const version of versions.versions) {
       if (version?.id !== undefined) {
         versionMap[String(version.id)] = version;
       }
@@ -149,11 +157,11 @@ async function listVersions() {
   const output = {
     total_versions: Object.keys(versionMap).length,
     versions: versionMap,
-    cached_at: process.argv.includes("--no-cache") ? null : new Date().toISOString(),
-    cache_path: process.argv.includes("--no-cache") ? null : cachePath,
+    cached_at: useCache ? new Date().toISOString() : null,
+    cache_path: useCache ? cachePath : null,
   };
 
-  if (!process.argv.includes("--no-cache")) writeVersionCache(cacheDir, cachePath, output);
+  if (useCache) writeVersionCache(cacheDir, cachePath, output);
   return output;
 }
 

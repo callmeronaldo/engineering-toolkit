@@ -14,15 +14,15 @@ metadata:
 ## 授权和操作边界
 
 - 复用本轮已核实的目标、版本、授权及排除项。用户已要求完成修复、部署和验证时，在已批准范围内连续推进；只有目标不明、操作超出授权或需要改变既定契约时才补充确认。仅分析、禁止编译或不部署等限制优先。
-- 开发或排查不自动授权更改远端配置、替换文件、重启服务、修改或回复工单、发布评论、推送代码或合并 MR。明确授权目标和影响后，才执行相应操作。发布 GitLab 评论或回复须先展示目标及完整正文，待用户审核并同意发布后，读取 `toolkit resource gitlab references/comment/guide.md`。
+- 开发或排查不自动授权更改远端配置、替换文件、重启服务、修改或回复工单、发布评论、推送代码或合并 MR。明确授权目标和影响后，才执行相应操作。发布 GitLab 评论或回复须先展示目标及完整正文，待用户审核并同意发布后，读取 `toolkit resource gitlab references/comment.md`。
 - 查阅环境、日志、数据库或接口只限已授权目标。不得将凭据写入共享资料或普通日志；SQLite 在线查询须只读打开并保留 WAL 上下文，不执行 checkpoint。
 - 检查工作区与索引，保留在途修改；不擅自切换分支、暂存、清理或覆盖用户内容。工单和 MR 可按需查询，但没有关联工单或 MR 不阻塞明确的本地任务。
 
 ## 调查与实现
 
 1. 固定目标、症状、版本、复现条件、业务预期和验证范围；有工单时按需使用 `toolkit skill redmine` 查询背景。
-2. 需要远端证据时，通过 `toolkit resource development references/log-query/guide.md` 结合项目资料确认来源、时间和时区；接口验证按需使用 `toolkit skill api-test`。区分查询失败、证据缺失和实际无匹配。
-3. 沿完整函数、调用方、相关类型、测试及配置核实因果链，区分代码缺陷、环境、配置和数据问题；不凭猜测修改。C/C++ 定位按需使用 `toolkit resource code references/cpp/references/shell-tools.md`，编码按需读取 `toolkit resource code references/cpp/references/style.md` 和目标项目规则。
+2. 需要远端证据时，通过 `toolkit resource development references/log-query.md` 结合项目资料确认来源、时间和时区；接口验证按需使用 `toolkit skill api-test`。区分查询失败、证据缺失和实际无匹配。
+3. 沿完整函数、调用方、相关类型、测试及配置核实因果链，区分代码缺陷、环境、配置和数据问题；不凭猜测修改。C/C++ 定位按需使用 `toolkit resource code references/cpp/shell-tools.md`，编码按需读取 `toolkit resource code references/cpp/style.md` 和目标项目规则。
 4. 明确根因、改动范围、接口与兼容影响及验证方法后，在用户授权范围内完成必要修改。保留错误处理、资源释放和协议两端契约；只要求分析或审查时不改代码。
 
 ## 构建、部署与验证

@@ -1,6 +1,6 @@
 # engineering-toolkit
 
-可在不同项目中独立使用的工程 CLI：统一发现 10 个工程工具，按需获取 Skill 和资源，调用 49 个已声明动作，并注册新的本地工具。不依赖 Pi SDK，不启动内部模型。
+可在不同项目中独立使用的工程 CLI：统一发现 10 个工程工具，按需获取 Skill 和资源，调用 已声明动作，并注册新的本地工具。不依赖 Pi SDK，不启动内部模型。
 
 **Pi 保留 `engineering-toolkit` 自动路由入口和手动 `/skill:` 代理；内置模块启用后使用当前源码，外部模块仍须审核信任。**
 
@@ -19,9 +19,9 @@
 ./toolkit list
 ./toolkit init --yes                          # 仅首次，已有状态时不重复执行
 ./toolkit skill mr --json
-./toolkit resource code references/cpp/guide.md
+./toolkit resource code references/cpp.md
 ./toolkit info mr
-./toolkit info redmine issue-get   # 只看单个动作，不查询工单
+./toolkit info redmine read.issue  # 查看工单读取参数，不查询工单
 ```
 
 模块按 `git`、`gitlab`、`code` 和 `mr` 等业务领域组织，具体流程和资料按需读取。只接受唯一规范 ID，不支持旧名称、别名或自动 `toolkit-` 前缀；CLI 不自动运行模型或编译器。
@@ -38,13 +38,9 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 共用状态选择规则�
 - `run`：执行明确动作；输入 JSON，输出结构化调用结果，保留原退出码和业务输出类型。
 - `add` / `enable` / `disable` / `remove`：管理本地登记，不安装依赖、不删除外部源码或业务产物。
 - 非只读动作必须先预览并核对精确确认摘要；摘要不替代用户授权。
-- `git` 提供双阶段变基和可审阅的冲突解决提交；启动和完成须提供已批准的完整提交 SHA，启动、完成和取消均会修改本地仓库，详见 `toolkit resource git references/rebase/guide.md`。若另行安装 Pi 的 `toolkit-rebase`，它是独立副本，不随 toolkit 更新。
-- `redmine` 统一管理工单创建、修改、回复及 Textile 写作，原回复和 Wiki 测试方案能力迁入内部参考资料；远端写入仍须批准。
-- `personal-work merged-stats` 统计已核实合入事件的主线前后差异；合入时间、事件归属和来源覆盖仍须另行核实。`redmine activity-list` 必须指定时区，结果仅覆盖当前指派且可见的工单。
-
-## 全历史个人研发活动采集（可选）
-
-使用 `toolkit skill personal-work history` 获取工作流。新增 Redmine/GitLab `history-export`、Pi `pi-history-export`、DingTalk `dingtalk-history-export` 和 `history-index`，复用现有 CLI 授权及执行契约，不启动模型。显式授权范围、无近期过滤、JSONL 持久化、完整性报告、精确去重；输出必须在工具链工作树之外，钉钉仅接收获准的 JSON/JSONL 导出，不解密客户端缓存。具体配置及局限见[全历史采集指引](src/tools/personal-work/references/history/guide.md)。
+- `git` 提供双阶段变基和可审阅的冲突解决提交；启动和完成须提供已批准的完整提交 SHA，启动、完成和取消均会修改本地仓库，详见 `toolkit resource git references/rebase.md`。若另行安装 Pi 的 `toolkit-rebase`，它是独立副本，不随 toolkit 更新。
+- `redmine` 提供创建 Task、创建 Bug、工单分析、回复起草和 Wiki 测试方案工作流。底层按 `read`、`create`、`update`、`delete` 和 JSON 的 `resource` 选择操作。写入须预览并取得批准。
+- `personal-work merged-stats` 统计已核实合入事件的主线前后差异；合入时间、事件归属和来源覆盖仍须另行核实。`redmine read` 的 `activity-log` 必须指定时区，结果仅覆盖当前指派且可见的工单。
 
 ## Pi MR 修复独立审核（可选）
 
@@ -77,7 +73,7 @@ C/C++ 编码、正式代码审查和代码理解保留各自边界；理解源�
 
 ## 外部托管与发布
 
-本目录是独立源码快照，不包含历史提交、项目适配和本地状态。[资源校验清单](docs/audit/sources.json)仅记录交付文件的摘要，不证明权属。向外部仓库推送前，须核实源码、Git 变基脚本、Skill 和规范资料的托管、许可及署名要求，并独立扫描凭据。`private: true` 仅限制 npm 发布。
+离线包不包含 Git 历史、外部项目适配和本地状态。向外部仓库推送前，须核实源码、Git 变基脚本、Skill 和规范资料的托管、许可及署名要求，并独立扫描凭据。`private: true` 仅限制 npm 发布。
 
 ## 验证
 
@@ -91,3 +87,7 @@ node --test 'src/tests/**/*.test.mjs'
 测试使用隔离状态与临时 Git 仓库、合成数据、假 GitLab 和 localhost Redmine，不操作真实远端。没有模型行为评估、真实发布/部署/工时登记或全局替换验证。
 
 此 CLI 统一的是访问与执行契约，不是 OS 沙箱，也不保证自动修复旧业务采集的完整性问题。详细限制见 [CLI 文档](docs/cli.md)。
+
+## 全历史个人研发活动采集
+
+使用 `toolkit skill personal-work history` 获取指引。Redmine 使用 `create` 的 `activity-archive` 资源；GitLab、Pi、DingTalk 和统一索引使用各自的归档动作。采集不调用模型，不按近期筛选，输出保留覆盖限制和失败报告。

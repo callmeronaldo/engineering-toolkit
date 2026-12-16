@@ -11,8 +11,8 @@
 | `development log-query` | `tool-adapter` | 主文件保留默认查询路径，平台长命令可按需拆入参考资料 |
 | `redmine` | `tool-adapter` | 明确读写操作边界、命令输入和返回结果 |
 | `personal-work summary` | `review-writer` | 保留统计口径；长命令、分类示例和模板可拆分 |
-| `redmine issue-reply` | `review-writer` | 保留事实表达和 Textile 输出契约，补模板元数据 |
-| `redmine test-plan` | `review-writer` | 保留范围推导和测试方案输出，继续复用共用 Textile 规则 |
+| `redmine draft-reply` | `review-writer` | 保留事实表达和 Textile 输出契约，补模板元数据 |
+| `redmine create-plan` | `review-writer` | 保留范围推导和测试方案输出，继续复用共用 Textile 规则 |
 | `mr comments` | `workflow` | 保留只分析与明确授权修复的边界，不为必要的只读核实重复审批 |
 | `api-test` | `workflow` | 优先拆分架构、认证、API 模板和报告模板；不得丢失远端操作限制 |
 | `skill-maintenance` | `workflow` | 模板版本 1 的维护入口，已纳入严格验证 |

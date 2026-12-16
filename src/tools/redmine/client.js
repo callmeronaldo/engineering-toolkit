@@ -68,6 +68,23 @@ async function search(args, type) {
   return response.results || [];
 }
 
+// Redmine errors may echo submitted values. Only report short field labels
+// paired with known validation messages, never the raw response.
+async function validationDetails(response) {
+  const body = await response.json().catch(() => null);
+  if (!Array.isArray(body?.errors)) return "";
+  const messages = [];
+  for (const error of body.errors.slice(0, 12)) {
+    if (typeof error !== "string" || error.length > 160) continue;
+    const match = error.trim().match(/^([\p{L}\d_ ()（）/.-]{1,48}?) *(cannot be blank|can't be blank|is required|is invalid|is not a valid value|is not included in the list|has already been taken|is too long \(maximum is \d+ characters\)|不能为空(?:字符)?|不可为空|不能为空白|为必填项|是无效的|无效|不包含于列表中)[。.]?$/iu);
+    if (!match) continue;
+    const label = match[1].trim();
+    if (!label || /secret|token|password|bearer|api[ _-]?key|密钥|密码|令牌|[a-z\d_-]{24}/i.test(label)) continue;
+    messages.push(`${label} ${match[2]}`);
+  }
+  return messages.length ? `: ${messages.join("; ")}` : "";
+}
+
 async function request(method, endpoint, options = {}) {
   const baseUrl = ensureBaseUrl();
   const normalizedEndpoint = endpoint.replace(/^\/+/, "");
@@ -102,9 +119,16 @@ async function request(method, endpoint, options = {}) {
     signal: AbortSignal.timeout(30000),
   });
 
+  if (method === 'GET' && options.expectNotFound) {
+    if (response.status === 404) return;
+    throw new Error(`Deletion not verified: HTTP ${response.status}; check manually before retrying`);
+  }
   if (!response.ok) {
     const message = `Request failed: ${response.status} ${response.statusText}`;
-    throw new Error(message);
+    const details = response.status === 422 ? await validationDetails(response) : "";
+    const error = new Error(message + details);
+    error.status = response.status;
+    throw error;
   }
 
   if (options.raw) {
@@ -115,7 +139,8 @@ async function request(method, endpoint, options = {}) {
     };
   }
 
-  if (method === "PUT" && response.status === 204) return null;
+  if (method === 'DELETE' && response.status !== 204) throw new Error(`Unconfirmed deletion: HTTP ${response.status}`);
+  if ((method === 'PUT' || method === 'DELETE') && response.status === 204) return null;
   return response.json();
 }
 

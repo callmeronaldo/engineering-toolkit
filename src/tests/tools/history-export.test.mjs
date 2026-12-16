@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import { projectRoot } from '../../cli/main.mjs';
 const exec = promisify(execFile);
 const local = path.join(projectRoot,'src/tools/personal-work/scripts/history-export.mjs');
-const redmine = path.join(projectRoot,'src/tools/redmine/history-export.mjs');
+const redmine = path.join(projectRoot,'src/tools/redmine/cli.js');
 const gitlab = path.join(projectRoot,'src/tools/gitlab/history-export.mjs');
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'history-export-'));
@@ -66,7 +66,8 @@ test('Redmine all states include historical assignment, own journals and all vis
     const u=new URL(req.url,'http://localhost'); requests.push(u);
     const issue={id:42,project:{id:9},author:{id:2},assigned_to:{id:3},subject:'old',
       journals:[{id:11,user:{id:3},details:[{name:'assigned_to_id',old_value:'7',new_value:'3'}]},
-        {id:12,user:{id:7},notes:'I investigated',details:[]}]};
+        {id:12,user:{id:7},notes:'I investigated',details:[]},
+        {id:13,user:{id:7},private_notes:true,notes:'private note',details:[]}]};
     let result;
     if(u.pathname==='/time_entries.json') result={offset:0,total_count:0,time_entries:[]};
     else if(u.pathname==='/issues.json') result={offset:0,total_count:1,issues:[{id:42,project:{id:9}}]};
@@ -75,7 +76,7 @@ test('Redmine all states include historical assignment, own journals and all vis
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));
   });
   server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
-  const result=await f.run(redmine,[],{instance:'test',projectIds:[9],userIds:[7],includeText:true},'redmine',
+  const result=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7],includeText:true},'redmine',
     {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
   assert.equal(result.summary.complete,true);assert.equal(result.summary.records,3);
   assert.equal(requests.find(u=>u.pathname==='/issues.json').searchParams.get('status_id'),'*');

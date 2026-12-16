@@ -1,5 +1,5 @@
 import client from './client.js';
-import { requireIds, requireIdentity, record, textField, outputArchive, finish, main } from '../../core/activity-archive.mjs';
+import { requireIds, requireIdentity, record, textField, outputArchive, finish } from '../../core/activity-archive.mjs';
 
 async function* pages(resource, query) {
   let offset = 0, total, seen = new Set();
@@ -19,11 +19,17 @@ async function* pages(resource, query) {
 const assigned = (detail, users) => detail?.name === 'assigned_to_id' &&
   [detail.old_value, detail.new_value].some(v => users.has(Number(v)));
 
-await main(async (cfg, output) => {
+import fs from 'node:fs';
+
+export async function exportHistory(config, output) {
+  if (typeof config !== 'string' || typeof output !== 'string') throw new Error('Expected config and output paths');
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(config, 'utf8')); }
+  catch { throw new Error('Cannot read activity archive config'); }
   const projects = requireIds(cfg.projectIds, 'projectIds'), users = requireIds(cfg.userIds, 'userIds');
   const instance = requireIdentity(cfg.instance), includeText = cfg.includeText === true;
   const archive = outputArchive(output, 'redmine', instance, { projectIds: [...projects], userIds: [...users], includeText },
-    ['visible-authorized-projects-only', 'non-atomic-pagination', 'deleted-or-inaccessible-issues-and-journals-unrecoverable', 'attachments-not-downloaded']);
+    ['visible-authorized-projects-only', 'non-atomic-pagination', 'deleted-or-inaccessible-issues-and-journals-unrecoverable', 'attachments-not-downloaded', 'private-journals-excluded']);
   for (const projectId of projects) {
     const relevantByTime = new Set();
     for (const userId of users) {
@@ -45,7 +51,7 @@ await main(async (cfg, output) => {
       try {
         const { issue } = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } });
         if (issue?.id !== id || issue.project?.id !== projectId || !Array.isArray(issue.journals)) throw new Error('invalid issue');
-        const journals = issue.journals.filter(j => users.has(j.user?.id) || (j.details ?? []).some(d => assigned(d, users)));
+        const journals = issue.journals.filter(j => j.private_notes !== true && (users.has(j.user?.id) || (j.details ?? []).some(d => assigned(d, users))));
         if (!users.has(issue.author?.id) && !users.has(issue.assigned_to?.id) && !journals.length && !relevantByTime.has(id)) return;
         const omissions = [];
         const refs = (issue.relations ?? []).flatMap(r => [r.issue_id, r.issue_to_id]).filter(v => Number.isSafeInteger(v) && v !== id).map(v => 'redmine:issue:' + v);
@@ -76,4 +82,4 @@ await main(async (cfg, output) => {
     for (const id of relevantByTime) await inspect(id);
   }
   finish(archive);
-});
+}
