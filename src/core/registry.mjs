@@ -188,7 +188,7 @@ export function findTool(view, id, requireEnabled = false) {
   if (requireEnabled) check(!view.reason(id), 'UNAVAILABLE', `${id}: ${view.reason(id)}`);
   return tool;
 }
-export function requiredSources(view, tool) {
+export function requiredSources(view, tool, selected = []) {
   const sources = {};
   function visit(id) {
     if (Object.hasOwn(sources, id)) return;
@@ -196,7 +196,7 @@ export function requiredSources(view, tool) {
     sources[id] = { source: dependency.source, root: dependency.root, digest: dependency.digest };
     for (const nested of dependency.definition.requires) visit(nested);
   }
-  for (const id of tool.definition.requires) visit(id);
+  for (const id of [...tool.definition.requires, ...selected]) visit(id);
   return sources;
 }
 function variantContract(action, variant) {
