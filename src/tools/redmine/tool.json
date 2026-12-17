@@ -38,7 +38,8 @@
     "references/issue-writes.md",
     "references/textile.md",
     "package.json",
-    "history-export.mjs"
+    "history-export.mjs",
+    "source.mjs"
   ],
   "requires": [],
   "manualOnly": false,
