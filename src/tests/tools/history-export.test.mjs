@@ -125,6 +125,16 @@ test('Redmine all states include historical assignment, own journals and all vis
   assert.equal(result.summary.complete,true);assert.equal(result.summary.records,3);
   assert.equal(requests.find(u=>u.pathname==='/issues.json').searchParams.get('status_id'),'*');
   assert(!requests.some(u=>u.searchParams.has('assigned_to_id')||u.searchParams.has('from')));
+  const metadata=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7]},'redmine-metadata',
+    {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
+  assert.equal(metadata.summary.complete,true);
+  const transfer=metadata.rows.find(r=>r.entity_type==='journal'&&r.entity_id==='11');
+  assert.equal(transfer.payload.details[0].old_assignee_id,7);
+  assert.equal(transfer.payload.details[0].new_assignee_id,3);
+  assert.equal(transfer.payload.details[0].old_value,null);
+  assert.equal(metadata.rows.find(r=>r.entity_type==='journal'&&r.entity_id==='12').payload.notes,null);
+  assert(!metadata.rows.some(r=>r.entity_id==='13'));
+  assert(!JSON.stringify(metadata.rows).includes('private note'));
 });
 test('GitLab explicitly pages all states and finds participation through discussions',async t=>{
   const f=fixture(t), bin=path.join(f.dir,'glab');

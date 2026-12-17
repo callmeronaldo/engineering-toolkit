@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import client from './client.js';
 import { requireIds, requireIdentity, record, textField, outputArchive, finish } from '../../core/activity-archive.mjs';
 
@@ -16,10 +17,13 @@ async function* pages(resource, query) {
     offset += rows.length;
   } while (offset < total);
 }
+const assigneeId = value => {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[1-9]\d*$/.test(value))) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
 const assigned = (detail, users) => detail?.name === 'assigned_to_id' &&
-  [detail.old_value, detail.new_value].some(v => users.has(Number(v)));
-
-import fs from 'node:fs';
+  [detail.old_value, detail.new_value].some(v => users.has(assigneeId(v)));
 
 export async function exportHistory(config, output) {
   if (typeof config !== 'string' || typeof output !== 'string') throw new Error('Expected config and output paths');
@@ -65,6 +69,9 @@ export async function exportHistory(config, output) {
           const own = users.has(journal.user?.id), omitted = [];
           const details = (journal.details ?? []).filter(d => own || assigned(d, users)).map(d => ({
             name: d.name, property: d.property,
+            ...(d.name === 'assigned_to_id' ? {
+              old_assignee_id: assigneeId(d.old_value), new_assignee_id: assigneeId(d.new_value),
+            } : {}),
             old_value: textField(String(d.old_value ?? ''), includeText, omitted, 'old_value'),
             new_value: textField(String(d.new_value ?? ''), includeText, omitted, 'new_value') }));
           archive.add(record('redmine', instance, 'journal', journal.id, { project_ref: projectId, actor_id: journal.user?.id ?? null,
