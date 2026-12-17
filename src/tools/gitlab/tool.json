@@ -19,7 +19,8 @@
     "references/query.md",
     "references/comment.md",
     "scripts/mr.py",
-    "history-export.mjs"
+    "history-export.mjs",
+    "source.mjs"
   ],
   "requires": [],
   "manualOnly": false,
