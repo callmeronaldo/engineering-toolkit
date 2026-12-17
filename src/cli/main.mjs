@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isUtf8 } from 'node:buffer';
 import { createInterface } from 'node:readline';
-import { check, readJson, inside, object, ToolkitError } from '../core/files.mjs';
+import { check, readJson, inside, object, ToolkitError, hash } from '../core/files.mjs';
 import { loadTool, registry, findTool, summary, actionContract, actionDependencies, requiredSources } from '../core/registry.mjs';
 import { resolveState, readState, saveState, withLock, migrateBuiltinNames } from '../core/state.mjs';
 import { prepare, execute } from '../core/run.mjs';
@@ -282,7 +282,31 @@ export async function main(argv = process.argv.slice(2)) {
     return await withLock(stateFile, async () => {
       const view = viewNow();
       const tool = findTool(view, args[0], true);
-      const plan = prepare(tool, args[1], input, path.resolve(options.cwd ?? process.cwd()), options.timeout === undefined ? undefined : Number(options.timeout), requiredSources(view, tool));
+      const cwd = path.resolve(options.cwd ?? process.cwd());
+      let selected = tool, request = input, ids = [];
+      let configDigest;
+      if (tool.source === 'builtin' && tool.definition.id === 'archive' && args[1] === 'collect') {
+        check(typeof input.config === 'string' && typeof input.output === 'string', 'INPUT', 'Expected archive config and output paths');
+        const config = fs.realpathSync(path.resolve(cwd, input.config));
+        const bytes = fs.readFileSync(config);
+        check(bytes.length <= 16 * 1024 * 1024 && isUtf8(bytes), 'INPUT', 'Expected UTF-8 config <= 16 MiB');
+        configDigest = hash(bytes);
+        const { plan: collection } = await import('../tools/archive/sources.mjs');
+        const commands = new Set(), environment = new Set();
+        const target = await collection(JSON.parse(bytes.toString('utf8')), input.output, (id, action) => {
+          const dependency = findTool(view, id, true);
+          check(dependency.source === 'builtin', 'INPUT', 'Archive requires a built-in source module');
+          ids.push(id);
+          const contract = actionContract(dependency.definition, action);
+          for (const command of contract.commands) commands.add(command);
+          for (const key of contract.environment) environment.add(key);
+        });
+        request = { ...input, config, output: target.output };
+        const action = { ...tool.definition.actions.collect, commands: [...commands], environment: [...environment] };
+        selected = { ...tool, definition: { ...tool.definition, actions: { ...tool.definition.actions, collect: action } } };
+      }
+      const plan = prepare(selected, args[1], request, cwd, options.timeout === undefined ? undefined : Number(options.timeout), requiredSources(view, tool, ids));
+      if (configDigest !== undefined) check(plan.files.config.sha256 === configDigest, 'INPUT', 'Archive config changed during planning');
       if (options['dry-run']) {
         const { environmentDigest, ...publicPlan } = plan;
         json(publicPlan);
