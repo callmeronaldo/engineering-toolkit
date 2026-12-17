@@ -37,7 +37,7 @@ export function source(cfg) {
   const includeText = cfg.includeText === true, includeToolText = cfg.includeToolText === true;
   return {
     source: 'pi', instance, scope: { roots, projectRoots: projects, includeText, includeToolText },
-    limitations: undefined,
+    limitations: ['local-session-files-only', 'explicit-project-scope', 'tool-arguments-not-copied', 'non-text-content-not-copied', 'session-tree-not-validated'],
     async collect(archive) {
       for (const root of roots) for (const file of walk(root, archive)) {
         let header = null, lineNo = 0, allowed = false;
