@@ -2,7 +2,7 @@
 
 const { requireArg, pickDefined, request } = require("./client");
 const { listVersions } = require("./projects");
-const { getIssueStatusMap } = require("./issues");
+const { getIssueStatusMap, notesSha256 } = require("./issues");
 const { getCurrentUserId } = require("./users");
 
 function formatTimeEntryActivityList(activities) {
@@ -169,7 +169,8 @@ async function handleIssueJournals(args) {
     const createdOn = journal.created_on;
     const { date, time } = activityLocalTime(createdOn, formatter);
     if (range && (date < range.from || date > range.to)) continue;
-    records.push({ journalId: journal.id, userId, createdOn, date, time, notes: journal.notes });
+    records.push({ journalId: journal.id, userId, createdOn, date, time, notes: journal.notes,
+      notesSha256: notesSha256(journal.notes) });
   }
   records.sort((a, b) => Date.parse(b.createdOn) - Date.parse(a.createdOn) || b.journalId - a.journalId);
   const totalCount = records.length;

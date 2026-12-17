@@ -1,6 +1,8 @@
 "use strict";
 
 const fs = require("fs");
+const { hash } = require("node:crypto");
+const { getCurrentUserId } = require("./users");
 const { requireArg, requireQuery, ensureBaseUrl, pickDefined, search, request } = require("./client");
 const { listVersions } = require("./projects");
 const { formatAttachmentList } = require("./attachments");
@@ -457,6 +459,43 @@ async function handleIssueReply(args) {
   return updateIssue({ issue_id: args.issue_id }, { notes });
 }
 
+function notesSha256(notes) {
+  return hash("sha256", notes);
+}
+
+async function handleReplyUpdate(args) {
+  const issueId = Number(args.issue_id);
+  const journalId = Number(args.journal_id);
+  const notes = issueText(args, "notes");
+  if (![issueId, journalId].every(id => Number.isSafeInteger(id) && id > 0)) {
+    throw new Error("Expected positive issue and journal IDs.");
+  }
+  if (typeof notes !== "string" || !notes.trim()) throw new Error("Expected nonempty reply notes.");
+  const userId = await getCurrentUserId();
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error("Cannot verify current Redmine user.");
+
+  async function readReply() {
+    const issue = await getIssueRecord(issueId, true);
+    const matches = issue.journals.filter(item => item.id === journalId);
+    const reply = matches[0];
+    if (matches.length !== 1 || reply.user?.id !== userId || reply.private_notes || !reply.notes?.trim()) {
+      throw new Error(`Expected one public reply by the current user for issue ${issueId}, journal ${journalId}.`);
+    }
+    return reply.notes;
+  }
+
+  const original = await readReply();
+  if (notesSha256(original) !== args.expected_notes_sha256) {
+    throw new Error("Reply no longer matches the reviewed text. Read it again before editing.");
+  }
+  if (original === notes) throw new Error("Reply already contains the requested text.");
+  await request("PUT", `/journals/${journalId}.json`, { body: { journal: { notes } } });
+  if (await readReply() !== notes) {
+    throw new Error("Edited reply did not match; verify the remote result before retrying.");
+  }
+  return { issue_id: issueId, issue_url: new URL(`issues/${issueId}`, ensureBaseUrl()).href, journal_id: journalId };
+}
+
 async function handleIssueList(args) {
   const response = await request("GET", "/issues.json", {
     query: pickDefined({
@@ -496,4 +535,6 @@ module.exports = {
   handleIssueUpdate,
   handleIssueDelete,
   handleIssueReply,
+  handleReplyUpdate,
+  notesSha256,
 };
