@@ -52,7 +52,7 @@ const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 const stringList = value => Array.isArray(value) && value.every(nonempty);
 const scalar = value => value === null || nonempty(value) || Number.isSafeInteger(value);
 const count = value => Number.isSafeInteger(value) && value >= 0;
-const sources = new Set(['redmine', 'gitlab', 'pi', 'dingtalk']);
+const validSource = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(value) && value !== 'index';
 const nullableString = value => value === null || typeof value === 'string';
 const nullableId = value => value === null || nonempty(value);
 
@@ -83,7 +83,7 @@ function validateDingTalk(row) {
 }
 export function validateActivity(row) {
   if (!object(row) || row.kind !== 'activity' || row.schema_version !== 1 ||
-      !sources.has(row.source) || !nonempty(row.entity_type) || !nonempty(row.entity_id) ||
+      !validSource(row.source) || !nonempty(row.entity_type) || !nonempty(row.entity_id) ||
       !scalar(row.project_ref) || !scalar(row.actor_id) ||
       !(row.occurred_at === null || nonempty(row.occurred_at) || Number.isFinite(row.occurred_at)) ||
       !stringList(row.refs) || !stringList(row.omissions) || !object(row.payload)) throw new Error('Invalid activity fields');
@@ -94,7 +94,7 @@ export function validateActivity(row) {
 }
 export function validateManifest(manifest, stats) {
   if (!object(manifest) || manifest.kind !== 'manifest' || manifest.schema_version !== 1 ||
-      !sources.has(manifest.source) || !object(manifest.scope) ||
+      !validSource(manifest.source) || !object(manifest.scope) ||
       !count(manifest.records) || manifest.records !== stats.records || !count(manifest.exact_duplicates) ||
       typeof manifest.complete !== 'boolean' || !Array.isArray(manifest.errors) ||
       manifest.errors.some(e => !object(e) || !nonempty(e.code)) ||
@@ -109,7 +109,7 @@ export function validateManifest(manifest, stats) {
   }
   return manifest;
 }
-export function outputArchive(output, source, instance, scope, limits) {
+export function destination(output) {
   // Explicit private destination, never in the toolkit checkout. Do not overwrite or follow a target symlink.
   if (typeof output !== 'string' || !path.isAbsolute(output)) throw new Error('Absolute output path required');
   const root = fs.realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
@@ -117,17 +117,28 @@ export function outputArchive(output, source, instance, scope, limits) {
   const target = path.join(parent, path.basename(output));
   const relative = path.relative(root, target);
   if (relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))) throw new Error('Output must be outside toolkit checkout');
+  return target;
+}
+export function outputArchive(output, source, instance, scope, limits) {
+  const target = destination(output);
   const fd = fs.openSync(target, 'wx', 0o600);
   let count = 0, duplicates = 0;
   const seen = new Set(), errors = [];
-  const emit = obj => fs.writeFileSync(fd, JSON.stringify(obj) + '\n', 'utf8');
+  let failure;
+  const emit = obj => {
+    if (failure) throw failure;
+    try { fs.writeFileSync(fd, JSON.stringify(obj) + '\n', 'utf8'); }
+    catch (error) { failure = error; throw error; }
+  };
   return {
     add(row) {
       const key = row.activity_id + ':' + row.revision;
       if (seen.has(key)) { duplicates++; return; }
-      seen.add(key); emit(row); count++;
+      emit(row); seen.add(key); count++;
+      return true;
     },
-    fail(code, locator = null) { errors.push({ code, locator }); },
+    fail(code, locator = null) { if (failure) throw failure; errors.push({ code, locator }); },
+    abort() { fs.closeSync(fd); },
     close() {
       const manifest = { schema_version: 1, kind: 'manifest', source, source_instance_id: instance,
         scope, complete: errors.length === 0, records: count, exact_duplicates: duplicates,
@@ -137,13 +148,23 @@ export function outputArchive(output, source, instance, scope, limits) {
     }
   };
 }
-export function finish(archive) {
-  const result = archive.close();
+export async function collect(source, output) {
+  const archive = outputArchive(output, source.source, source.instance, source.scope, source.limitations);
+  try {
+    await source.collect({ add: row => archive.add(row), fail: (code, locator) => archive.fail(code, locator) });
+  } catch (error) {
+    archive.abort();
+    throw error;
+  }
+  return archive.close();
+}
+export function report(result) {
   // No raw work text on stdout, including on partial failure.
   const { scope, errors, limitations, ...summary } = result;
   console.log(JSON.stringify({ ...summary, error_count: errors.length, limitation_count: limitations.length }));
   if (!result.complete) process.exitCode = 1;
 }
+export function finish(archive) { report(archive.close()); }
 export async function main(run) {
   try { const { config, output } = readConfig(); await run(config, output); }
   catch { console.log(JSON.stringify({ complete: false, error: 'invalid-config-or-archive-failure' })); process.exitCode = 1; }
