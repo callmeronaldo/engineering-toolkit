@@ -1,6 +1,6 @@
 ---
 name: redmine
-description: 创建 Redmine 任务单、根据现场反馈或巡检失败提 Bug、查询缺陷必填字段和版本、分析工单、处理反馈、起草回复、编写 Wiki 测试方案，以及查询和管理工单、用户、附件与工时。默认只读或起草，写入须核实目标和授权。
+description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡检失败提 Bug、分析工单、起草回复和复测请求、编写 Wiki 测试方案。支持查询必填字段、版本、用户和附件，管理工单与工时。默认只读或起草，写入须核实目标和授权。
 ---
 
 # Redmine 工单与工时管理
@@ -9,12 +9,14 @@ description: 创建 Redmine 任务单、根据现场反馈或巡检失败提 Bug
 
 | 用户目标 | 指引 | 默认交付 |
 | --- | --- | --- |
-| 创建任务单 | `toolkit resource redmine references/create-task.md` | 目标、工作范围与验收条件 |
+| 新建任务单，包括测试任务 | `toolkit resource redmine references/create-task.md` | 标题、工作范围与验收条件；提测时写明待测版本或分支、操作与预期结果 |
 | 提 Bug、报缺陷、将巡检或构建失败整理成工单 | `toolkit resource redmine references/create-bug.md` | 标题和 Textile 草稿：现象、步骤、日志、环境 |
 | 编写 Wiki 测试方案 | `toolkit resource redmine references/create-plan.md` | 测试范围和场景，不执行测试、不更新 Wiki |
 | 分析问题、查看最新反馈或关联工单 | `toolkit resource redmine references/analyze-issue.md` | 结论、证据和待核实项 |
-| 起草、润色或修订工单回复 | `toolkit resource redmine references/draft-reply.md` | 中文 Textile 草稿，不发布 |
+| 起草或修订已有工单的回复，包括请求复测 | `toolkit resource redmine references/draft-reply.md` | 可直接粘贴的中文 Textile 正文，不发布 |
 | 提交新工单、修改、回复或删除工单 | `toolkit resource redmine references/issue-writes.md` | 核对目标和内容，批准后写入并回读 |
+
+起草工单和回复时，先写接收人需要知道的结论或要执行的操作。只补充影响判断、执行或验收的背景、证据和限制。已知前提不重复，内部核对过程不写入正文。内容简短时直接成段，多个操作逐项列出，不为套用模板拆分标题或插入空行。
 
 已加载对应指引时不重复获取。复杂排版参见 [Textile 语法](references/textile.md)。接口测试转 `api-test`，工时核对和工作总结转 `personal-work`。
 
