@@ -464,11 +464,15 @@ function notesSha256(notes) {
 }
 
 async function handleReplyUpdate(args) {
+  requireArg(args, "expected_notes_sha256");
   const issueId = Number(args.issue_id);
   const journalId = Number(args.journal_id);
   const notes = issueText(args, "notes");
   if (![issueId, journalId].every(id => Number.isSafeInteger(id) && id > 0)) {
     throw new Error("Expected positive issue and journal IDs.");
+  }
+  if (!/^[0-9a-f]{64}$/.test(args.expected_notes_sha256)) {
+    throw new Error("Expected expected-notes-sha256 as a 64-character lowercase hexadecimal digest.");
   }
   if (typeof notes !== "string" || !notes.trim()) throw new Error("Expected nonempty reply notes.");
   const userId = await getCurrentUserId();

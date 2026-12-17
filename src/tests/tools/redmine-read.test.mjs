@@ -116,7 +116,7 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
     const confirm = async (input, digest) => run('update', input, '--confirm', digest ?? await preview(input));
     assert.equal((await run('update', edit)).error.code, 'CONFIRMATION');
     for (const patch of [{ journalId: 3 }, { journalId: 4 }, { journalId: 5 }, { journalId: 99 },
-      { notes: ' ' }, { notes: note.notes }]) {
+      { expectedNotesSha256: 'bad' }, { notes: ' ' }, { notes: note.notes }]) {
       assert.equal((await confirm({ ...edit, ...patch })).ok, false);
     }
     const digest = await preview(edit);
