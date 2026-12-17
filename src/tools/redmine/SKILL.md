@@ -14,7 +14,7 @@ description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡�
 | 编写 Wiki 测试方案 | `toolkit resource redmine references/create-plan.md` | 测试范围和场景，不执行测试、不更新 Wiki |
 | 分析问题、查看最新反馈或关联工单 | `toolkit resource redmine references/analyze-issue.md` | 结论、证据和待核实项 |
 | 起草或修订已有工单的回复，包括请求复测 | `toolkit resource redmine references/draft-reply.md` | 可直接粘贴的中文 Textile 正文，不发布 |
-| 提交新工单、修改、回复或删除工单 | `toolkit resource redmine references/issue-writes.md` | 核对目标和内容，批准后写入并回读 |
+| 提交、修改或删除工单，追加或编辑回复 | `toolkit resource redmine references/issue-writes.md` | 核对目标和内容，批准后写入并回读 |
 
 起草工单和回复时，先写接收人需要知道的结论或要执行的操作。只补充影响判断、执行或验收的背景、证据和限制。已知前提不重复，内部核对过程不写入正文。内容简短时直接成段，多个操作逐项列出，不为套用模板拆分标题或插入空行。
 
@@ -30,6 +30,7 @@ description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡�
 | `create` | `issue`、`reply`、`time-entry` | 创建工单、追加回复或登记工时 |
 | `create` | `attachment-file`、`issue-image-files` | 下载到指定本地路径，不上传 |
 | `update` | `issue` | 更新字段，可同时追加回复 |
+| `update` | `reply` | 按工单和日志记录 ID 修改本人已有的非私密回复 |
 | `delete` | `issue` | 删除单张工单，不用于关闭或批量处理 |
 
 ```bash

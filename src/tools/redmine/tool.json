@@ -327,7 +327,7 @@
       }
     },
     "update": {
-      "description": "Update a single issue, optionally adding a reply.",
+      "description": "Update an issue or edit an existing public reply by the current user.",
       "program": "node",
       "script": "cli.js",
       "args": [],
@@ -359,6 +359,18 @@
           },
           "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 180000
+        },
+        "reply": {
+          "args": ["reply-update", "--no-cache"],
+          "parameters": {
+            "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
+            "journalId": {"type": "integer", "required": true, "flag": "--journal-id", "min": 1},
+            "expectedNotesSha256": {"type": "string", "required": true, "flag": "--expected-notes-sha256"},
+            "notes": {"type": "string", "required": false, "flag": "--notes"},
+            "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
+          },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
+          "timeoutMs": 150000
         }
       }
     },

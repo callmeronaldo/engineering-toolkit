@@ -33,6 +33,7 @@ Commands:
   issue-update
   issue-delete
   issue-reply
+  reply-update
   issue-images
   issue-list
   activity-list
@@ -112,6 +113,7 @@ const COMMANDS = {
   "issue-update": issues.handleIssueUpdate,
   "issue-delete": issues.handleIssueDelete,
   "issue-reply": issues.handleIssueReply,
+  "reply-update": issues.handleReplyUpdate,
   "issue-images": attachments.downloadIssueImages,
   "issue-list": issues.handleIssueList,
   "activity-list": reports.handleActivityList,
