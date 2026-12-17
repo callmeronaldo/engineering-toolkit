@@ -27,7 +27,8 @@
     "scripts/merged-stats.mjs",
     "references/history.md",
     "scripts/history-export.mjs",
-    "references/activity-archive.md"
+    "references/activity-archive.md",
+    "source.mjs"
   ],
   "requires": [],
   "manualOnly": false,
