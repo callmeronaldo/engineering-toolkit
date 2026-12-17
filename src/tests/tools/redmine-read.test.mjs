@@ -27,10 +27,20 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
     '/time_entries.json': { time_entries: [{ user: { id: 2, name: 'Alex' } }, { user: { id: 3, name: 'Other' } }] },
   };
   const requests = [];
-  const server = http.createServer((req, res) => {
+  const writes = [];
+  let saveReply = false;
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     requests.push(url);
     const endpoint = url.pathname.replace(/^\/redmine/, '');
+    if (req.method === 'PUT') {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const payload = JSON.parse(body);
+      writes.push({ endpoint, payload });
+      if (saveReply) responses['/issues/17.json'].issue.journals[0].notes = payload.journal.notes;
+      res.writeHead(204); return res.end();
+    }
     if (req.method === 'DELETE') {
       assert.equal(endpoint, '/issues/17.json');
       delete responses[endpoint];
@@ -98,6 +108,41 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
   const day = { startDate: '2026-01-02', endDate: '2026-01-02', timezone: 'Asia/Shanghai' };
   assert.equal((await run('read', { ...replies, ...day })).data.totalCount, 1);
   assert.equal((await run('read', { ...replies, journalId: 1 })).data.records[0].journalId, 1);
+  await t.test('edit only the reviewed public reply of the current user and verify the saved journal', async () => {
+    responses['/users/current.json'] = { user: { id: 7 } };
+    const { journalId, notesSha256 } = latest.records[0];
+    const edit = { resource: 'reply', issueId: 17, journalId, expectedNotesSha256: notesSha256, notes: '修订' };
+    const preview = async input => (await run('update', input, '--dry-run')).data.confirmation;
+    const confirm = async (input, digest) => run('update', input, '--confirm', digest ?? await preview(input));
+    assert.equal((await run('update', edit)).error.code, 'CONFIRMATION');
+    for (const patch of [{ journalId: 3 }, { journalId: 4 }, { journalId: 5 }, { journalId: 99 },
+      { expectedNotesSha256: 'bad' }, { notes: ' ' }, { notes: note.notes }]) {
+      assert.equal((await confirm({ ...edit, ...patch })).ok, false);
+    }
+    const digest = await preview(edit);
+    target.journals[0].notes = 'Changed after review';
+    assert.equal((await confirm(edit, digest)).ok, false);
+    target.journals[0].notes = note.notes;
+    assert.equal(writes.length, 0);
+    assert.equal((await confirm(edit, digest)).outcome, 'unknown'); // 204 but no change
+    assert.equal(writes.length, 1);
+
+    saveReply = true;
+    const file = { ...edit, notes: undefined, notesFile: 'edit.textile' };
+    const notes = '*已修订*\n';
+    fs.writeFileSync(path.join(root, file.notesFile), notes);
+    const plan = await preview(file);
+    fs.writeFileSync(path.join(root, file.notesFile), 'different');
+    assert.equal((await confirm(file, plan)).error.code, 'CONFIRMATION');
+    fs.writeFileSync(path.join(root, file.notesFile), notes);
+    const result = await confirm(file, plan);
+    assert.equal(result.data.journal_id, journalId);
+    assert.equal(result.data.issue_id, 17);
+    assert.equal(writes.length, 2);
+    assert.deepEqual(writes.at(-1), { endpoint: '/journals/2.json', payload: { journal: { notes } } });
+    assert.equal(target.journals.length, 5);
+    assert.equal(target.journals[0].notes, notes);
+  });
   target.relations = [{ id: 9, issue_id: 42, issue_to_id: 17, relation_type: 'blocks' }];
   target.parent = { id: 10 }; target.children = [{ id: 20 }];
   const links = await run('read', { resource: 'issue-relations', issueId: 17 });

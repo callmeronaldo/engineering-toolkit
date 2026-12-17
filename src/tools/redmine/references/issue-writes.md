@@ -5,7 +5,8 @@
 先用 `read` 查询 `issue` 核实目标工单、现状及相关历史。核对精确字段和完整回复正文；本轮已有明确批准覆盖目标、内容及写入时直接复用，否则先展示并取得批准：
 
 - `update` + `issue`：必填 `issueId`；只发送明确提供的字段，支持 `subject`、`description` 或 `descriptionFile`、`trackerId`、`assignedToId`、`statusId`、`priorityId`、`fixedVersionId`、`parentIssueId`、`customFieldsFile`，以及可选 `notes` 或 `notesFile`。自定义字段按当前项目和所选 tracker 校验，只填写本次要修改的值。不支持移动项目或删除工单。
-- `create` + `reply`：必填 `issueId`，提供 `notes` 或 `notesFile` 二选一且正文非空，只追加回复，不改变其他字段。需要同步修改状态等字段并回复时使用一次 `update`。
+- `create` + `reply`：必填 `issueId`，提供 `notes` 或 `notesFile` 二选一且正文非空，只追加回复，不改变其他字段。需要同步修改状态等字段并追加回复时使用 `update` + `issue`。
+- `update` + `reply`：只编辑本人已有的非私密回复，保留原 `journalId`。不能清空正文、修改可见性或同时修改工单字段。
 
 ```bash
 # update.json: {"resource":"issue", "issueId":123, "statusId":4, "notesFile":"reply/123.txt"}
@@ -19,6 +20,21 @@ toolkit run redmine create --input reply.json --confirm <digest>
 ```
 
 文件内容纳入确认摘要，预览前读取完整正文并核对是否已获批准；未批准时向用户展示。执行后回读工单并核对字段；回复核对新增 journal，成功返回 `data.issue`、`data.issue_url`，有回复时还返回 `data.journal_id`。无匹配、回读失败、超时或取消时先查询实际结果，不能自动重发或仅凭 HTTP 成功推断业务已生效。
+
+### 编辑已有回复
+
+1. 用 `read` 和 `{"resource":"issue-replies","issueId":123,"journalId":456}` 核对工单、作者和原文。`journalId` 是日志记录 ID，不是页面上的回复序号。找不到目标时停止。
+2. 展示原文与新正文的差异。将原记录的 `notesSha256` 原样填入 `expectedNotesSha256`，不要对新正文取摘要。新正文用 `notes` 或 UTF-8 的 `notesFile`，二选一。
+3. 预览并取得对目标和修改内容的批准，再按相同输入执行。`--dry-run` 只预览本地请求，不查询远端。
+
+```bash
+# edit.json 示例，摘要须替换为读取结果中的实际值
+# {"resource":"reply","issueId":123,"journalId":456,"expectedNotesSha256":"<notesSha256>","notesFile":"reply/123.txt"}
+toolkit run redmine update --input edit.json --dry-run
+toolkit run redmine update --input edit.json --confirm <digest>
+```
+
+执行时重新核对作者及原文摘要，再调用 [Redmine Journal API](https://www.redmine.org/projects/redmine/wiki/Rest_Journals)。校验和写入不是原子操作，应避免并发编辑。若原文已变，重新读取并审核差异。成功时回读同一条记录核对正文，返回 `issue_id`、`issue_url`、`journal_id`。若实例不支持编辑、权限不足或回读不符，先核实原回复，不自动重试或改为追加。
 
 ## 创建工单
 
