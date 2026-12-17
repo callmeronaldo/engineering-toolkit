@@ -2,14 +2,14 @@
   "version": 1,
   "id": "redmine",
   "title": "Redmine",
-  "description": "Create Task and Bug issues, analyze feedback, draft replies and plan tests. Writes require approval.",
+  "description": "Create tasks, report bugs, analyze feedback, draft replies, request retests and plan tests. Writes require approval.",
   "skill": "SKILL.md",
   "entries": {
-    "create-task": {"title": "创建任务单", "resource": "references/create-task.md"},
+    "create-task": {"title": "创建开发或测试任务单", "resource": "references/create-task.md"},
     "create-bug": {"title": "创建缺陷单", "resource": "references/create-bug.md"},
     "create-plan": {"title": "编写 Wiki 测试方案", "resource": "references/create-plan.md"},
     "analyze-issue": {"title": "分析工单与最新反馈", "resource": "references/analyze-issue.md"},
-    "draft-reply": {"title": "起草和修订工单回复", "resource": "references/draft-reply.md"}
+    "draft-reply": {"title": "起草或修订工单回复（含提测请求）", "resource": "references/draft-reply.md"}
   },
   "resources": [
     "SKILL.md",
