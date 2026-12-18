@@ -1,6 +1,6 @@
 # Archive 设计文档
 
-状态：MVP 设计基线，待代码审查与测试验收。
+状态：MVP 设计基线，已纳入代码审查结论；验收以第 13 节为准。
 本文定义目标契约，不将已有代码或未运行的测试视为验收证据。
 
 ## 1. 背景与目标
@@ -32,22 +32,20 @@ flowchart TD
     P --> S[Pi source]
     P --> F[External archive file]
     E --> W[core / activity-archive]
-    W --> R
-    W --> G
-    W --> S
-    R -->|Sink| W
-    G -->|Sink| W
-    S -->|Sink| W
+    E --> I[core / archive-index]
+    W -.->|Sink 回调| R
+    W -.->|Sink 回调| G
+    W -.->|Sink 回调| S
     W --> A[Source JSONL]
-    A --> I[core / archive-index]
+    A --> I
     F --> I
-    E --> I
     I --> O[index.jsonl]
 ```
 
-箭头表示调用或数据传递，Sink 回调不是反向模块依赖。
+箭头表示调用或数据传递；从 core 指向来源的虚线仅表示通过 Sink 回调
+驱动 `source.collect`，不表示源码 import 依赖。
 源码依赖方向为 archive → 各来源公开工厂及 core；来源 → core；
-archive-index → activity-archive；core 不依赖业务模块。
+archive-index → activity-archive；core 不 import 业务模块。
 外部文件不是运行时 Source 对象，无需实现采集接口。
 
 | 模块 | 职责 | 不负责 |
@@ -108,7 +106,18 @@ Group 是唯一版本记录的结构计数，不是工作量或贡献量。
 
 实例别名允许字母数字点下划线连字符，1–80 字符。来源类型与实例共同
 确定身份空间。id 改名不应改变 Activity 身份。禁止重复 id、重复外部路径；
-内置项与文件项字段互斥。所有配置应在写入前验证。
+内置项与文件项字段互斥。所有配置应在写入前验证：未知字段、缺失必填字段、
+错误类型（包括非布尔值的 includeText/includeToolText）一律拒绝。
+
+各来源 config 只允许以下字段：
+
+| 来源 | 字段 |
+| --- | --- |
+| redmine | instance：必填实例别名；projectIds、userIds：必填、非空、不重复的正整数数组；includeText：可选布尔，默认 false |
+| gitlab | instance：必填实例别名；host：必填主机名，可带 1–65535 端口；projectIds、userIds：必填、非空、不重复的正整数数组；authorEmails：必填、非空、不重复的字符串数组，匹配时按小写处理；includeText：可选布尔，默认 false |
+| pi | instance：必填实例别名；roots：必填、非空、不重复的已存在绝对目录，不接受符号链接；projectRoots：必填、非空、不重复的绝对路径；includeText、includeToolText：可选布尔，默认 false |
+| file | path：必填、已完成的绝对普通文件，不接受符号链接 |
+
 plan 返回 {instance, output, sources}；每个元素为 {id, source} 或
 {id, file}。它是进程内对象，不是新增持久化格式。
 
@@ -125,7 +134,7 @@ interface Source {
   collect(sink: Sink): Promise<void>;
 }
 interface Sink {
-  add(activity: Activity): void;
+  add(activity: Activity): boolean;
   fail(code: string, locator?: unknown): void;
 }
 ```
@@ -140,12 +149,14 @@ Sink 不暴露 close、abort 或输出路径，生命周期归 core 所有。
 公共操作：collect(source, output) 返回归档结果；
 index({instance, archives}, output) 返回索引结果；
 archive/collect 接收计划并返回最终索引结果。
-底层 add 的布尔返回用于索引计数，不属于 Source 所需契约。
+add 对新的 activity_id + revision 返回 true，对完全重复版本返回 false；
+Source 不依赖返回值，索引和统计使用该返回值计数。
 
 ## 6. 持久化数据契约（Activity Archive v1）
 
 每行一个 UTF-8 JSON 对象，Activity 在前，唯一 Manifest 在最后。
 空来源也必须有 Manifest。允许读取时跳过空白行，不允许终态后再出现记录。
+写入器在写入前按本节校验每条 Activity；非法记录不得写出成功。
 
 | Activity 字段 | 类型 | 语义 |
 | --- | --- | --- |
@@ -180,7 +191,7 @@ digest 为 SHA-256 十六进制，递归按 JavaScript 字符串排序对象键�
 | Manifest 字段 | 类型 | 语义 |
 | --- | --- | --- |
 | schema_version / kind | 1 / manifest | 格式及类别 |
-| source / source_instance_id | string | 源归档身份；索引使用 index 和顶层 instance |
+| source / source_instance_id | string | 源归档使用来源标识（不含 index）与来源实例；索引使用 index 和顶层 instance |
 | scope | object | 本次声明的来源范围或索引统计 |
 | complete | boolean | 无已知失败，等价于 errors 为空 |
 | records | nonnegative integer | 实际写入的唯一版本数 |
@@ -190,6 +201,7 @@ digest 为 SHA-256 十六进制，递归按 JavaScript 字符串排序对象键�
 | credential_filter | string | 凭据过滤声明，不代表可披露 |
 
 complete 不证明历史客观完整、内容真实或数据可外发。
+Activity.source 不得为 index；Manifest.source 可为来源标识或 index。
 源归档只能包含一个 source + instance；Manifest 数量须与实际记录一致。
 DingTalk 详细字段、复合消息 ID、回复引用及会话范围遵循
 [Activity Archive v1](../src/tools/personal-work/references/activity-archive.md)。
@@ -257,6 +269,7 @@ Manifest 缺失表示未完成；即使存在也必须通过完整校验才能�
 中断保留已有文件，使用新目录重试；可独立复用已验证的源归档。
 
 索引逐文件读取并暂存，校验整份来源后才合并，避免坏文件污染结果。
+输入必须是有效 UTF-8；发现无效字节时按外部归档结构错误排除整份输入。
 检查 JSON、身份、版本、重复、终态、记录数、来源一致性及专属范围约束。
 有效部分归档保留数据但使索引 complete=false；无效归档整体排除。
 跨文件按 activity_id + revision 去重，保留不同版本。
@@ -278,14 +291,19 @@ scope.groups 按 [source, instance, project, type] 分组，records 为唯一版
 | 合法空来源 | 正常结束 | complete |
 | 重复版本 | 去重计数 | 非错误 |
 | 新版本 | 保留 | 非错误 |
-| 外部归档结构或校验错误 | 排除整份输入，继续其他输入 | partial |
+| 外部归档结构、UTF-8 或校验错误 | 排除整份输入，继续其他输入 | partial |
 | 输入读取失败 | 记录该输入不可用，继续独立输入 | partial |
 | 输出或暂存写入失败 | 向上抛出，关闭资源 | fatal |
 | 未预期程序错误 | 向上抛出 | fatal |
 | 中断 | 保留文件，不补造终态 | 未完成 |
 
 partial 指存在有效 Manifest 且 complete=false，不新增状态字段。
-正常完整退出 0；部分或致命失败退出非零。stdout 仅状态、计数和路径，
+归档动作退出码约定：
+- 0：完整结束，Manifest complete=true；
+- 2：已写出有效 Manifest，但 complete=false（partial）；
+- 非零且非 2（当前配置/致命失败为 1）：fatal，不视为已声明的 complete/partial 结果。
+动作契约（exitCodes）必须声明 0 与 2 的标签；Toolkit run 将 2 视为已声明的
+partial 结果，而不是 outcome:unknown。stdout 仅状态、计数和路径，
 不输出正文、凭据或私有错误详情。错误码表达业务原因，不为每个异常
 创建类型；只在能够恢复或补充业务上下文的边界捕获异常。
 
@@ -293,11 +311,13 @@ partial 指存在有效 Manifest 且 complete=false，不新增状态字段。
 
 复用 Toolkit 模块启停、信任及 local-write 确认机制。仅选择配置涉及的
 内置模块，不强制启用无关来源。确认应绑定配置字节、所选模块摘要、
-执行环境和输出路径；执行前重新核对。预览只做配置及本地路径检查，
-不采集远端或会话正文。不得通过任意模块路径或命令扩展来源。
-外部文件须由操作者保证授权、完成且在索引期间不变；本轮不承诺对其
-内容快照进行审批绑定。配置和归档放在获准私有目录，不提交到仓库。
-凭据过滤仅为启发式，不能替代保密审核；不自动上传或调用模型。
+执行环境和输出路径；父进程在启动执行前重新核对配置字节摘要，子进程
+从已批准配置路径读取同一内容。配置和输入文件在私有受控目录中保持
+不被并发修改；本工具不承诺阻止已启动子进程读取时的外部竞态。
+预览只做配置及本地路径检查，不采集远端或会话正文。不得通过任意模块
+路径或命令扩展来源。外部文件须由操作者保证授权、完成且在索引期间不变；
+本轮不承诺对其内容快照进行审批绑定。配置和归档放在获准私有目录，
+不提交到仓库。凭据过滤仅为启发式，不能替代保密审核；不自动上传或调用模型。
 
 ## 12. 扩展与代码组织
 
@@ -333,31 +353,24 @@ src/
 
 | 模块 | 最小验收 |
 | --- | --- |
-| activity-archive | 稳定身份、版本变化、去重、空来源、部分失败、独占写入、存储异常传播 |
-| 各 Source | 配置约束、范围过滤、字段映射、业务失败；保留既有采集测试 |
+| activity-archive | 稳定身份、版本变化、去重、空来源、部分失败、独占写入、存储异常传播、索引 Manifest 校验 |
+| 各 Source | 配置约束（未知字段、类型与布尔值）、范围过滤、字段映射、业务失败；保留既有采集测试 |
 | sources | 未知类型、重复 ID、非法路径、选定模块授权、无关模块不阻塞 |
 | collect | 顺序、外部文件只读、部分结果继续、致命错误终止 |
-| archive-index | 无效来源整体排除、合法部分保留、跨文件去重、版本保留、分组总数 |
-| CLI | 确认绑定配置和依赖、禁用来源拒绝、旧动作兼容 |
+| archive-index | 无效来源整体排除、合法部分保留、非法 UTF-8 拒绝、存储失败 fatal、跨文件去重、版本保留、分组总数 |
+| CLI | 退出码 0/2/1、确认绑定配置和依赖、禁用来源拒绝、旧动作兼容 |
 
 交付前执行 ./toolkit validate、node --test 'src/tests/**/*.test.mjs'、
 git diff --check、npm run check:release（可信工作树）。
 只报告实际执行结果；未执行不得标记通过。
 
-## 14. 当前实现差距与审查清单
+## 14. 审查结论与交付要求
 
-本节依据分支 245e063 的静态阅读，非运行验证。
-- archive-index 的宽泛 catch 同时覆盖输入校验、暂存写入和合并；
-  需核对并修正存储错误被标为 source-archive-invalid 或
-  index-staging-failed 的情况，使其符合第 10 节。
-- Source 工厂及旧动作迁移需要回归验证；确认来源限制、范围字段和
-  既有调用语义未意外改变。
-- CLI 选定模块依赖、配置摘要和实际执行之间的一致性需要测试；
-  直接脚本调用不是 Toolkit 授权入口。
-- 当前输出写入依赖受信任的内置生产者，索引才统一校验记录；
-  不宣称源文件在写入时已通过完整校验。
-- 模块单测、全局注册断言及发布检查尚未全部验证。
-- 不引入新的功能来解决上述审查问题，只修正契约不一致。
+本文件是目标契约。当前分支的实现按第 13 节逐项验证；不以静态阅读或
+未运行的测试作为验收证据。审查发现的问题应通过契约修正或实现修正解决，
+不通过扩大功能范围规避。交付前执行 ./toolkit validate、
+node --test 'src/tests/**/*.test.mjs'、git diff --check、
+npm run check:release（可信工作树）；实际执行结果以交付提交/PR 为准。
 
 ## 15. 设计取舍与演进条件
 

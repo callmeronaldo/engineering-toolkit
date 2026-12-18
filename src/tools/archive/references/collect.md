@@ -17,8 +17,9 @@ Archive 只执行确定性采集与归档，不调用 LLM。
 ~~~
 
 id 在配置内唯一，只允许字母、数字、下划线和连字符，以字母或数字开头，
-保留 index；type 为 redmine、gitlab、pi 或 file。内置来源配置沿用已有动作；
-includeText 默认关闭，Pi 的 includeToolText 默认关闭，文本访问须明确授权。
+保留 index；type 为 redmine、gitlab、pi 或 file。内置来源配置沿用已有动作，
+未知字段和错误类型直接拒绝；includeText 默认关闭，Pi 的 includeToolText
+默认关闭，文本访问须明确授权。
 file 接收已完成的 Activity Archive v1 源归档，不读取原始聊天缓存，不执行采集代码。
 配置及归档均放在获准的私有目录。Redmine 使用已配置的 REDMINE_BASE_URL，
 GitLab 使用指定 host 和已有 glab 认证。
@@ -38,6 +39,7 @@ output 必须是工作树外的新绝对目录，父目录已存在。
 按 activity_id + revision 精确去重，保留不同版本。末行 manifest
 的 scope.groups 按来源、实例、项目和实体类型统计唯一 revision；
 项目未知为 null。scope.sources 保留来源覆盖报告。原始归档不删除。
-业务采集失败保留有效记录且最终 complete=false；不完整的归档不能作为
-完整历史证据。结构无效的外部归档整体排除。写入失败或中断时检查产物，
+完整结束退出 0；业务采集失败或结构无效输入会保留有效记录并写 manifest
+complete=false，退出 2（partial），不完整的归档不能作为完整历史证据。
+配置或致命失败退出非零，不产生成功终态。写入失败或中断时检查产物，
 使用新目录重试，不自动覆盖或续跑。任何凭据检测都不能替代保密审核。
