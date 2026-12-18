@@ -20,8 +20,9 @@
 ./toolkit init --yes                          # 仅首次，已有状态时不重复执行
 ./toolkit skill mr --json
 ./toolkit resource code references/cpp.md
-./toolkit info mr
+./toolkit info mr publish  # 查看动作契约
 ./toolkit info redmine read.issue  # 查看工单读取参数，不查询工单
+./toolkit info redmine --full --json  # 查看完整定义
 ```
 
 模块按 `git`、`gitlab`、`code` 和 `mr` 等业务领域组织，具体流程和资料按需读取。只接受唯一规范 ID，不支持旧名称、别名或自动 `toolkit-` 前缀；CLI 不自动运行模型或编译器。
@@ -32,8 +33,8 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 共用状态选择规则�
 
 已启用内置模块使用当前源码，修改后无需重新信任；源码被篡改也不会自动停用，须信任套件及本机并自行审查更新。外部模块源码变化仍会停用，须重新审核信任。非只读动作的预览仍绑定当前源码。
 
-- `list`：以英文文本列出 ID、名称、状态和诊断；机器调用使用 `list --json`。原列表中的其他详情改用 `info <id> --json` 获取。
-- `info`：以英文文本展示工具描述、资源、动作、来源和摘要等详情，禁用时仍可读取；机器调用使用 `info <id> --json`。外部工具的元数据和路径按原样展示；Skill 指引内容不因界面语言改变。
+- `list`：以英文文本列出 ID、名称、状态和诊断；机器调用使用 `list --json`。原列表中的摘要改用 `info <id> --json` 获取，完整定义用 `info <id> --full --json`。
+- `info`：以英文文本展示工具描述、动作索引、来源和摘要等详情，禁用时仍可读取；指定动作查看完整契约，`--full` 返回完整定义。JSON 默认紧凑，可加 `--pretty`。外部工具的元数据和路径按原样展示；Skill 指引内容不因界面语言改变。
 - `skill` / `resource`：获取指引，不执行其中的任务。
 - `run`：执行明确动作；输入 JSON，输出结构化调用结果，保留原退出码和业务输出类型。
 - `add` / `enable` / `disable` / `remove`：管理本地登记，不安装依赖、不删除外部源码或业务产物。
