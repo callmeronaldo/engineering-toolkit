@@ -9,9 +9,44 @@ import { parseArgs } from 'node:util';
 export class SourceFailure extends Error {
   constructor(message) { super(message); this.name = 'SourceFailure'; }
 }
+export class InvalidUtf8 extends Error {}
 export function booleanOption(value, name) {
   if (value !== undefined && typeof value !== 'boolean') throw new Error('Invalid ' + name);
   return value === true;
+}
+export async function* utf8Lines(file) {
+  const stream = fs.createReadStream(file);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decode = bytes => { try { return decoder.decode(bytes); } catch { throw new InvalidUtf8(); } };
+  const split = (data, final) => {
+    const lines = [];
+    let start = 0;
+    for (let i = 0; i < data.length; i++) {
+      const byte = data[i];
+      if (byte === 0x0a) { lines.push(data.subarray(start, i)); start = i + 1; }
+      else if (byte === 0x0d) {
+        if (!final && i + 1 === data.length) break;
+        const end = i;
+        if (data[i + 1] === 0x0a) i++;
+        lines.push(data.subarray(start, end)); start = i + 1;
+      }
+    }
+    return { lines, rest: data.subarray(start) };
+  };
+  let pending = Buffer.alloc(0);
+  try {
+    for await (const chunk of stream) {
+      const data = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+      const { lines, rest } = split(data, false);
+      for (const line of lines) yield decode(line);
+      pending = Buffer.from(rest);
+    }
+    const { lines, rest } = split(pending, true);
+    for (const line of lines) yield decode(line);
+    if (rest.length) yield decode(rest);
+  } finally {
+    stream.destroy();
+  }
 }
 
 export const hash = value => crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
@@ -35,6 +70,8 @@ export function requireIdentity(value) {
 }
 export function readConfigFile(file) {
   if (typeof file !== 'string' || !file) throw new Error('Invalid archive config path');
+  const stat = fs.statSync(file);
+  if (!stat.isFile() || stat.size > 16 * 1024 * 1024) throw new Error('Invalid archive config');
   const bytes = fs.readFileSync(file);
   if (bytes.length > 16 * 1024 * 1024 || !isUtf8(bytes)) throw new Error('Invalid archive config');
   const config = JSON.parse(bytes.toString('utf8'));
@@ -116,8 +153,8 @@ export function validateManifest(manifest, stats) {
       manifest.complete !== (manifest.errors.length === 0) ||
       !stringList(manifest.limitations) || !nonempty(manifest.credential_filter)) throw new Error('Invalid source manifest');
   requireIdentity(manifest.source_instance_id);
-  if (stats.identities.size > 1 || (stats.identities.size === 1 &&
-      !stats.identities.has(JSON.stringify([manifest.source, manifest.source_instance_id])))) throw new Error('Source identity mismatch');
+  if (manifest.source !== 'index' && (stats.identities.size > 1 || (stats.identities.size === 1 &&
+      !stats.identities.has(JSON.stringify([manifest.source, manifest.source_instance_id]))))) throw new Error('Source identity mismatch');
   if (manifest.source === 'dingtalk') {
     const allowed = requireStrings(manifest.scope.conversationIds, 'conversationIds');
     if ([...stats.conversations].some(id => !allowed.has(id))) throw new Error('DingTalk conversation outside manifest scope');

@@ -1,42 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { requireStrings, requireIdentity, digest, outputArchive, validateActivity, validateManifest } from './activity-archive.mjs';
+import { requireStrings, requireIdentity, digest, outputArchive, validateActivity, validateManifest, utf8Lines, InvalidUtf8 } from './activity-archive.mjs';
 import { keys } from './files.mjs';
-
-class InvalidUtf8 extends Error {}
 
 export function filePath(value) {
   if (typeof value !== 'string' || !path.isAbsolute(value)) throw new Error('absolute path required');
   const resolved = fs.realpathSync(value);
   if (resolved !== path.resolve(value) || !fs.statSync(resolved).isFile()) throw new Error('linked or nonregular source');
   return resolved;
-}
-async function* lines(file) {
-  const stream = fs.createReadStream(file);
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let pending = '';
-  try {
-    for await (const chunk of stream) {
-      let text;
-      try { text = decoder.decode(chunk, { stream: true }); }
-      catch { throw new InvalidUtf8(); }
-      pending += text;
-      let index;
-      while ((index = pending.indexOf('\n')) >= 0) {
-        const line = pending.slice(0, index);
-        pending = pending.slice(index + 1);
-        yield line.endsWith('\r') ? line.slice(0, -1) : line;
-      }
-    }
-    let final;
-    try { final = decoder.decode(); }
-    catch { throw new InvalidUtf8(); }
-    pending += final;
-    if (pending.length) yield pending.endsWith('\r') ? pending.slice(0, -1) : pending;
-  } finally {
-    stream.destroy();
-  }
 }
 // Accept normalized source archives only. The external producer owns source-specific collection.
 export async function index(cfg, output) {
@@ -60,7 +32,7 @@ export async function index(cfg, output) {
       const sourceHash = createHash('sha256');
       try {
         fd = fs.openSync(staged, 'wx', 0o600);
-        const iterator = lines(file)[Symbol.asyncIterator]();
+        const iterator = utf8Lines(file)[Symbol.asyncIterator]();
         try {
           while (true) {
             let step;
@@ -112,7 +84,7 @@ export async function index(cfg, output) {
           scope: manifest.scope, records: count, complete: manifest.complete, limitations: manifest.limitations,
           errors: manifest.errors, exact_duplicates: manifest.exact_duplicates });
         if (!manifest.complete) archive.fail('incomplete-source-archive', locator);
-        for await (const line of lines(staged)) {
+        for await (const line of utf8Lines(staged)) {
           if (!line.trim()) continue;
           const row = JSON.parse(line);
           if (!archive.add(row)) continue;

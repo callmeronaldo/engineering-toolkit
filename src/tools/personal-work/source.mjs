@@ -1,16 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
-import { requireStrings, requireIdentity, digest, record, textField, booleanOption } from '../../core/activity-archive.mjs';
+import { requireStrings, requireIdentity, digest, record, textField, booleanOption, utf8Lines, InvalidUtf8 } from '../../core/activity-archive.mjs';
 import { keys } from '../../core/files.mjs';
 
 const inside = (root, file) => { const r = path.relative(root, file); return r === '' || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
-async function* lines(file) {
-  const stream = fs.createReadStream(file, { encoding: 'utf8' });
-  const reader = createInterface({ input: stream, crlfDelay: Infinity });
-  try { for await (const line of reader) yield line; }
-  finally { reader.close(); stream.destroy(); }
-}
 function* walk(dir, archive) {
   let entries;
   try { entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name)); }
@@ -44,13 +37,16 @@ export function source(cfg) {
     async collect(archive) {
       for (const root of roots) for (const file of walk(root, archive)) {
         let header = null, lineNo = 0, headerInvalid = false;
-        const iterator = lines(file)[Symbol.asyncIterator]();
+        const proxyCounts = new Map();
+        const iterator = utf8Lines(file)[Symbol.asyncIterator]();
         try {
           while (true) {
             let step;
             try { step = await iterator.next(); }
-            catch {
-              archive.fail('session-read-failed', digest(file)); break;
+            catch (error) {
+              if (error instanceof InvalidUtf8) archive.fail('invalid-jsonl', { file: digest(file), line: lineNo + 1 });
+              else archive.fail('session-read-failed', digest(file));
+              break;
             }
             if (step.done) break;
             const line = step.value;
@@ -71,7 +67,13 @@ export function source(cfg) {
               continue;
             }
             const proxy = typeof entry.id !== 'string';
-            const id = proxy ? 'legacy-' + digest([lineNo, entry.type, entry.timestamp ?? null]) : entry.id;
+            let id = entry.id;
+            if (proxy) {
+              const signature = digest([entry.type ?? null, entry.timestamp ?? null, entry.parentId ?? null, entry.message ?? entry.summary ?? null]);
+              const occurrence = proxyCounts.get(signature) ?? 0;
+              proxyCounts.set(signature, occurrence + 1);
+              id = 'legacy-' + digest([signature, occurrence]);
+            }
             const message = entry.message ?? {}, role = message.role ?? null, omissions = [];
             if (proxy) omissions.push('id:proxy');
             const type = typeof entry.type === 'string' ? entry.type : 'unknown';

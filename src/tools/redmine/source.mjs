@@ -57,7 +57,10 @@ export function source(cfg) {
           if (seenIssues.has(id)) return;
           seenIssues.add(id);
           try {
-            const { issue } = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } });
+            let response;
+            try { response = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } }); }
+            catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
+            const { issue } = response;
             if (issue?.id !== id || issue.project?.id !== projectId || !Array.isArray(issue.journals)) throw new SourceFailure('invalid issue');
             const journals = issue.journals.filter(j => j.private_notes !== true && (users.has(j.user?.id) || (j.details ?? []).some(d => assigned(d, users))));
             if (!users.has(issue.author?.id) && !users.has(issue.assigned_to?.id) && !journals.length && !relevantByTime.has(id)) return;

@@ -49,6 +49,11 @@ test('Pi traverses old and nested branches, preserves unknown dates, and index d
   assert.equal(one.rows.filter(r=>r.payload?.parent_id==='a').length,2);
   const proxy=one.rows.find(r=>r.payload?.entry_id?.startsWith('legacy-'));
   assert(proxy.omissions.includes('id:proxy'));
+  const blankRoot=path.join(f.dir,'blank-sessions'); fs.mkdirSync(blankRoot);
+  fs.writeFileSync(path.join(blankRoot,'session.jsonl'), rows.map(row=>JSON.stringify(row)).join('\n\n')+'\n');
+  const blank=await f.run(local,['pi'],{...cfg,roots:[blankRoot]},'blank');
+  assert.equal(blank.status,0);assert.equal(blank.summary.records,5);
+  assert.equal(blank.rows.find(r=>r.payload?.entry_id?.startsWith('legacy-')).activity_id,proxy.activity_id);
   const two=await f.run(local,['pi'],cfg,'two');
   const combined=await f.run(local,['index'],{instance:'local',archives:[one.output,two.output]},'combined');
   assert.equal(combined.status,0);assert.equal(combined.summary.complete,true);assert.equal(combined.summary.records,5);
@@ -142,6 +147,20 @@ test('Redmine all states include historical assignment, own journals and all vis
   assert(!metadata.rows.some(r=>r.entity_id==='13'));
   assert(!JSON.stringify(metadata.rows).includes('private note'));
 });
+test('Redmine issue detail request failure remains partial',async t=>{
+  const f=fixture(t);
+  const server=http.createServer((req,res)=>{
+    const u=new URL(req.url,'http://localhost');
+    if(u.pathname==='/time_entries.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({offset:0,total_count:0,time_entries:[]}));return;}
+    if(u.pathname==='/issues.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({offset:0,total_count:1,issues:[{id:42,project:{id:9}}]}));return;}
+    res.writeHead(404);res.end('not found');
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const result=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7]},'redmine-404',
+    {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
+  assert.equal(result.status,2);assert.equal(result.summary.complete,false);assert.equal(result.summary.records,0);
+  assert(result.rows.at(-1).errors.some(error=>error.code==='issue-detail-failed'));
+});
 test('GitLab explicitly pages all states and finds participation through discussions',async t=>{
   const f=fixture(t), bin=path.join(f.dir,'glab');
   const fake = [
@@ -176,8 +195,19 @@ test('Archive inputs reject invalid UTF-8 and source configurations reject inval
   const result=await f.run(local,['index'],{instance:'work',archives:[file]},'invalid-utf8');
   assert.equal(result.status,2);assert.equal(result.summary.complete,false);assert.equal(result.summary.records,0);
   assert.equal(result.rows.at(-1).errors[0].code,'source-archive-invalid');
+  const crFile=path.join(f.dir,'cr-input.jsonl');
+  fs.writeFileSync(crFile,[row,manifest].map(JSON.stringify).join('\r')+'\r');
+  const cr=await f.run(local,['index'],{instance:'work',archives:[crFile]},'cr-index');
+  assert.equal(cr.status,0);assert.equal(cr.summary.complete,true);assert.equal(cr.summary.records,1);
   const invalid=await f.run(local,['index'],{instance:'work',archives:[file],extra:1},'invalid-config');
   assert.equal(invalid.status,1);assert.equal(invalid.summary.complete,false);assert(!fs.existsSync(invalid.output));
+  const badPiRoot=path.join(root,'pi-bad'), badSessions=path.join(badPiRoot,'sessions');
+  fs.mkdirSync(badSessions,{recursive:true});
+  const header=JSON.stringify({type:'session',id:'s',cwd:badPiRoot,version:3});
+  fs.writeFileSync(path.join(badSessions,'s.jsonl'),Buffer.concat([Buffer.from(header+'\n'),Buffer.from([0x7b,0xff,0x7d,0x0a])]));
+  const badPi=await f.run(local,['pi'],{instance:'work',roots:[badSessions],projectRoots:[badPiRoot]},'pi-invalid-utf8');
+  assert.equal(badPi.status,2);assert.equal(badPi.summary.complete,false);assert.equal(badPi.summary.records,1);
+  assert(badPi.rows.at(-1).errors.some(error=>error.code==='invalid-jsonl'));
   assert.throws(()=>redmineSource({instance:'x',projectIds:[1],userIds:[2],unknown:true}),/Unknown redmine config/);
   assert.throws(()=>redmineSource({instance:'x',projectIds:[1],userIds:[2],includeText:'yes'}),/includeText/);
   assert.throws(()=>gitlabSource({instance:'x',host:'bad/host',projectIds:[1],userIds:[2],authorEmails:['a@b']}),/invalid host/);

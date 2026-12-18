@@ -29,6 +29,10 @@ test('archive validates index manifests, protects identity fields, and returns a
   const manifest = { schema_version: 1, kind: 'manifest', source: 'index', source_instance_id: 'work', scope: {},
     complete: true, records: 0, exact_duplicates: 0, errors: [], limitations: [], credential_filter: 'x' };
   assert.equal(validateManifest(manifest, { records: 0, identities: new Set(), conversations: new Set() }), manifest);
+  const multi = { ...manifest, records: 2 };
+  assert.equal(validateManifest(multi, {
+    records: 2, identities: new Set([JSON.stringify(['a', 'work']), JSON.stringify(['b', 'work'])]), conversations: new Set()
+  }), multi);
   const row = record('other', 'work', 'item', '1', {
     source: 'overridden', schema_version: 99, kind: 'other',
     project_ref: null, actor_id: null, occurred_at: null, refs: [], omissions: [], payload: {}

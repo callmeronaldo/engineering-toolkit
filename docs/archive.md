@@ -79,7 +79,7 @@ Group 是唯一版本记录的结构计数，不是工作量或贡献量。
 ## 4. 配置与计划
 
 入口：toolkit run archive collect --input request.json --dry-run。
-请求字段 config 为 JSON 配置文件路径，output 为工作树外的新绝对目录，
+请求字段 config 为 UTF-8 JSON 配置文件路径，文件不超过 16 MiB；output 为工作树外的新绝对目录，
 父目录已存在。执行使用同一请求及 Toolkit 返回的确认摘要。
 
 ```json
