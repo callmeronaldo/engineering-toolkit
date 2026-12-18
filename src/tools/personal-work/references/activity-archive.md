@@ -18,7 +18,7 @@ Toolkit 管理归档结构、校验、索引与后续分类指引，不实现 Di
 | --- | --- | --- |
 | schema_version | integer | 固定 1 |
 | kind | string | activity |
-| source | string | redmine / gitlab / pi / dingtalk |
+| source | string | redmine / gitlab / pi / dingtalk 或其他稳定小写来源标识（不含 index） |
 | source_instance_id | string | 稳定匿名实例标识，1–80 个 ASCII 字母、数字、点、下划线或连字符 |
 | entity_type | string | 来源内实体类型 |
 | entity_id | string | 来源实例内稳定实体标识 |
