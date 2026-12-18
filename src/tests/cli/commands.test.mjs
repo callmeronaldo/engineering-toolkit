@@ -51,7 +51,7 @@ function setup(t) {
 test('first use is non-mutating; explicit init enables exactly 10 complete skill/resource sets', t => {
   const s = setup(t);
   const first = s.invoke(['list']);
-  assert.equal(first.data.tools.length, 10);
+  assert.equal(first.data.tools.length, 11);
   assert(first.data.tools.every(tool => !tool.available));
   assert(!fs.existsSync(s.state));
   assert.equal(s.invoke(['init']).output.error.code, 'CONFIRMATION');
@@ -112,7 +112,7 @@ test('list and info default to readable text and keep JSON available', t => {
     assert(info.stdout.includes(part), part);
   }
   assert.match(info.stdout, /^[\x20-\x7e\n]*$/);
-  assert.equal(s.invoke(['list','--json']).data.tools.length, 10);
+  assert.equal(s.invoke(['list','--json']).data.tools.length, 11);
   assert.equal(s.invoke(['info','code','--json']).data.definition.actions['find-compile-db'].effect, 'read');
   assert(!fs.existsSync(s.state));
 });

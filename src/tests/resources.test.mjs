@@ -5,10 +5,10 @@ import path from 'node:path';
 import { projectRoot } from '../cli/main.mjs';
 import { actionContract, loadTool } from '../core/registry.mjs';
 
-test('all 10 portable snapshots have declared local references and no copied private installation paths',()=>{
+test('all 11 portable snapshots have declared local references and no copied private installation paths',()=>{
   const root=path.join(projectRoot,'src/tools');
   const ids=fs.readdirSync(root).sort();
-  assert.equal(ids.length,10);
+  assert.equal(ids.length,11);
   let resources=0;
   for(const id of ids){
     const tool=loadTool(path.join(root,id));
@@ -46,7 +46,7 @@ test('all 10 portable snapshots have declared local references and no copied pri
       }
     }
   }
-  assert.equal(resources,65);
+  assert.equal(resources,73);
 });
 
 test('bundled action guidance uses the CLI instead of direct script invocation',()=>{
