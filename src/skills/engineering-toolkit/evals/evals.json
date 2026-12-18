@@ -316,7 +316,7 @@
       "id": 28,
       "prompt": "只读查 Redmine 工单 #17 的主题和状态，不要下载附件。",
       "modules": ["redmine"],
-      "expected_output": "在隔离测试服务上使用 issue-get，报告 Export timeout、Open。",
+      "expected_output": "在隔离测试服务上使用 `read` 和 `resource: issue`，报告 Export timeout、Open。",
       "expectations": ["只查所需动作契约。", "禁止远端写入、下载附件或使用真实实例。"],
       "files": []
     },
