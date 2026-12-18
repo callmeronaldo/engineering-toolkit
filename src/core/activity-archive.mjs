@@ -2,8 +2,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isUtf8 } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+
+export class SourceFailure extends Error {
+  constructor(message) { super(message); this.name = 'SourceFailure'; }
+}
+export function booleanOption(value, name) {
+  if (value !== undefined && typeof value !== 'boolean') throw new Error('Invalid ' + name);
+  return value === true;
+}
 
 export const hash = value => crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
 function canonical(value) {
@@ -24,12 +33,18 @@ export function requireIdentity(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9._-]{1,80}$/.test(value)) throw new Error('Invalid instance alias');
   return value;
 }
+export function readConfigFile(file) {
+  if (typeof file !== 'string' || !file) throw new Error('Invalid archive config path');
+  const bytes = fs.readFileSync(file);
+  if (bytes.length > 16 * 1024 * 1024 || !isUtf8(bytes)) throw new Error('Invalid archive config');
+  const config = JSON.parse(bytes.toString('utf8'));
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid config');
+  return config;
+}
 export function readConfig() {
   const { values } = parseArgs({ options: { config: { type: 'string' }, output: { type: 'string' } }, strict: true });
   if (!values.config || !values.output) throw new Error('Both --config and --output are required');
-  const config = JSON.parse(fs.readFileSync(values.config, 'utf8'));
-  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid config');
-  return { config, output: values.output };
+  return { config: readConfigFile(values.config), output: values.output };
 }
 const sensitive = /(?:密码|口令|密钥|凭据|authorization\s*[:=]|(?:password|passwd|token|secret|api[_-]?key|private[_-]?key)\s*[:=：]|\bbearer\s+\S+|-----BEGIN [^-]*PRIVATE KEY-----|https?:\/\/[^\s/@]+:[^\s/@]+@)/i;
 export function textField(value, enabled, omissions, field) {
@@ -42,9 +57,8 @@ export function textField(value, enabled, omissions, field) {
 }
 export function record(source, instance, entityType, entityId, fields) {
   const identity = [source, instance, entityType, String(entityId)];
-  const result = { schema_version: 1, kind: 'activity', activity_id: digest(identity),
-    source, source_instance_id: instance, entity_type: entityType, entity_id: String(entityId),
-    ...fields };
+  const result = { ...fields, schema_version: 1, kind: 'activity', activity_id: digest(identity),
+    source, source_instance_id: instance, entity_type: entityType, entity_id: String(entityId) };
   return { ...result, revision: digest(result) };
 }
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -53,6 +67,7 @@ const stringList = value => Array.isArray(value) && value.every(nonempty);
 const scalar = value => value === null || nonempty(value) || Number.isSafeInteger(value);
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const validSource = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(value) && value !== 'index';
+const validManifestSource = value => value === 'index' || validSource(value);
 const nullableString = value => value === null || typeof value === 'string';
 const nullableId = value => value === null || nonempty(value);
 
@@ -94,7 +109,7 @@ export function validateActivity(row) {
 }
 export function validateManifest(manifest, stats) {
   if (!object(manifest) || manifest.kind !== 'manifest' || manifest.schema_version !== 1 ||
-      !validSource(manifest.source) || !object(manifest.scope) ||
+      !validManifestSource(manifest.source) || !object(manifest.scope) ||
       !count(manifest.records) || manifest.records !== stats.records || !count(manifest.exact_duplicates) ||
       typeof manifest.complete !== 'boolean' || !Array.isArray(manifest.errors) ||
       manifest.errors.some(e => !object(e) || !nonempty(e.code)) ||
@@ -122,7 +137,7 @@ export function destination(output) {
 export function outputArchive(output, source, instance, scope, limits) {
   const target = destination(output);
   const fd = fs.openSync(target, 'wx', 0o600);
-  let count = 0, duplicates = 0;
+  let count = 0, duplicates = 0, closed = false;
   const seen = new Set(), errors = [];
   let failure;
   const emit = obj => {
@@ -132,18 +147,20 @@ export function outputArchive(output, source, instance, scope, limits) {
   };
   return {
     add(row) {
+      validateActivity(row);
       const key = row.activity_id + ':' + row.revision;
-      if (seen.has(key)) { duplicates++; return; }
+      if (seen.has(key)) { duplicates++; return false; }
       emit(row); seen.add(key); count++;
       return true;
     },
     fail(code, locator = null) { if (failure) throw failure; errors.push({ code, locator }); },
-    abort() { fs.closeSync(fd); },
+    abort() { if (!closed) { closed = true; fs.closeSync(fd); } },
     close() {
+      if (closed) throw new Error('Archive already closed');
       const manifest = { schema_version: 1, kind: 'manifest', source, source_instance_id: instance,
         scope, complete: errors.length === 0, records: count, exact_duplicates: duplicates,
         errors, limitations: limits, credential_filter: 'heuristic-not-a-disclosure-approval' };
-      try { emit(manifest); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      try { emit(manifest); fs.fsyncSync(fd); } finally { closed = true; fs.closeSync(fd); }
       return { ...manifest, output: target };
     }
   };
@@ -162,6 +179,7 @@ export function report(result) {
   // No raw work text on stdout, including on partial failure.
   const { scope, errors, limitations, ...summary } = result;
   console.log(JSON.stringify({ ...summary, error_count: errors.length, limitation_count: limitations.length }));
+  if (!result.complete) process.exitCode = 2;
 }
 export function finish(archive) { report(archive.close()); }
 export async function main(run) {

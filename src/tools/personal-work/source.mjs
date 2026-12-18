@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { requireStrings, requireIdentity, digest, record, textField } from '../../core/activity-archive.mjs';
+import { requireStrings, requireIdentity, digest, record, textField, booleanOption } from '../../core/activity-archive.mjs';
+import { keys } from '../../core/files.mjs';
 
 const inside = (root, file) => { const r = path.relative(root, file); return r === '' || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
 async function* lines(file) {
@@ -27,6 +28,7 @@ function contentText(value) {
   return null;
 }
 export function source(cfg) {
+  keys(cfg, ['instance', 'roots', 'projectRoots', 'includeText', 'includeToolText'], 'pi config');
   const instance = requireIdentity(cfg.instance), roots = [...requireStrings(cfg.roots, 'roots')].map(p => {
     if (!path.isAbsolute(p) || fs.realpathSync(p) !== path.resolve(p) || !fs.statSync(p).isDirectory()) throw new Error('invalid root');
     return p;
@@ -34,15 +36,24 @@ export function source(cfg) {
   const projects = [...requireStrings(cfg.projectRoots, 'projectRoots')].map(p => {
     if (!path.isAbsolute(p)) throw new Error('invalid project root'); return path.resolve(p);
   });
-  const includeText = cfg.includeText === true, includeToolText = cfg.includeToolText === true;
+  const includeText = booleanOption(cfg.includeText, 'includeText');
+  const includeToolText = booleanOption(cfg.includeToolText, 'includeToolText');
   return {
     source: 'pi', instance, scope: { roots, projectRoots: projects, includeText, includeToolText },
     limitations: ['local-session-files-only', 'explicit-project-scope', 'tool-arguments-not-copied', 'non-text-content-not-copied', 'session-tree-not-validated'],
     async collect(archive) {
       for (const root of roots) for (const file of walk(root, archive)) {
-        let header = null, lineNo = 0, allowed = false;
+        let header = null, lineNo = 0, headerInvalid = false;
+        const iterator = lines(file)[Symbol.asyncIterator]();
         try {
-          for await (const line of lines(file)) {
+          while (true) {
+            let step;
+            try { step = await iterator.next(); }
+            catch {
+              archive.fail('session-read-failed', digest(file)); break;
+            }
+            if (step.done) break;
+            const line = step.value;
             lineNo++;
             if (!line.trim()) continue;
             let entry;
@@ -51,16 +62,18 @@ export function source(cfg) {
             if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { archive.fail('invalid-session-entry', lineNo); continue; }
             if (!header) {
               if (entry.type !== 'session' || typeof entry.id !== 'string' || typeof entry.cwd !== 'string' || !path.isAbsolute(entry.cwd)) {
-                archive.fail('missing-session-header', digest(file)); break;
+                archive.fail('missing-session-header', digest(file)); headerInvalid = true; break;
               }
-              header = entry; allowed = projects.some(p => inside(p, path.resolve(header.cwd)));
-              if (!allowed) break;
+              header = entry;
+              if (!projects.some(p => inside(p, path.resolve(header.cwd)))) break;
               archive.add(record('pi', instance, 'session', header.id, { project_ref: header.cwd, actor_id: null, occurred_at: header.timestamp ?? null,
                 refs: [], payload: { version: header.version, parent_session: typeof header.parentSession === 'string' ? digest(header.parentSession) : null }, omissions: [] }));
               continue;
             }
-            const id = typeof entry.id === 'string' ? entry.id : 'legacy-' + digest([lineNo, entry.type, entry.timestamp ?? null]);
+            const proxy = typeof entry.id !== 'string';
+            const id = proxy ? 'legacy-' + digest([lineNo, entry.type, entry.timestamp ?? null]) : entry.id;
             const message = entry.message ?? {}, role = message.role ?? null, omissions = [];
+            if (proxy) omissions.push('id:proxy');
             const type = typeof entry.type === 'string' ? entry.type : 'unknown';
             const tool = role === 'toolResult' || type === 'toolResult';
             const body = contentText(message.content) ?? (typeof entry.summary === 'string' ? entry.summary : null);
@@ -75,8 +88,10 @@ export function source(cfg) {
                 tool_calls: toolCalls, tool_name: message.toolName ?? null, tool_call_id: message.toolCallId ?? null,
                 is_error: message.isError ?? null }, omissions }));
           }
-          if (!header) archive.fail('missing-or-empty-session-header', digest(file));
-        } catch { archive.fail('session-read-failed', digest(file)); }
+          if (!header && !headerInvalid) archive.fail('missing-or-empty-session-header', digest(file));
+        } finally {
+          await iterator.return?.();
+        }
       }
     }
   };

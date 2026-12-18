@@ -334,7 +334,8 @@
           },
           "effect": "local-write",
           "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
-          "timeoutMs": 3600000
+          "timeoutMs": 3600000,
+          "exitCodes": {"0": "complete", "2": "partial"}
         }
       }
     },

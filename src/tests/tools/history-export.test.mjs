@@ -9,6 +9,9 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { projectRoot } from '../../cli/main.mjs';
 import { record, digest } from '../../core/activity-archive.mjs';
+import { source as redmineSource } from '../../tools/redmine/source.mjs';
+import { source as gitlabSource } from '../../tools/gitlab/source.mjs';
+import { source as piSource } from '../../tools/personal-work/source.mjs';
 const exec = promisify(execFile);
 const local = path.join(projectRoot,'src/tools/personal-work/scripts/history-export.mjs');
 const redmine = path.join(projectRoot,'src/tools/redmine/cli.js');
@@ -22,7 +25,7 @@ function fixture(t) {
     const result = await exec(process.execPath,[script,...args,'--config',config,'--output',output], {env:{...process.env,...env}}).catch(e=>e);
     const summary = JSON.parse(result.stdout);
     const rows = fs.existsSync(output) ? fs.readFileSync(output,'utf8').trim().split('\n').map(JSON.parse) : [];
-    return {summary,rows,output};
+    return {summary,rows,output,status: result.code ?? 0};
   }
   return {dir,run,write};
 }
@@ -33,25 +36,28 @@ test('Pi traverses old and nested branches, preserves unknown dates, and index d
   const rows=[{type:'session',id:'session',cwd:project,version:3,timestamp:'2020-01-01T00:00:00Z'},
     {type:'message',id:'a',parentId:null,message:{role:'user',content:[{type:'text',text:'old work'}]}},
     {type:'message',id:'b',parentId:'a',message:{role:'assistant',content:[{type:'text',text:'proposal'}]}},
-    {type:'message',id:'c',parentId:'a',message:{role:'user',content:[{type:'text',text:'password=unsafe'}]}}];
+    {type:'message',id:'c',parentId:'a',message:{role:'user',content:[{type:'text',text:'password=unsafe'}]}},
+    {type:'message',parentId:'b',message:{role:'assistant',content:[{type:'text',text:'tail'}]}}];
   fs.writeFileSync(file,rows.map(JSON.stringify).join('\n')+'\n');
   fs.copyFileSync(file,path.join(root,'copy.jsonl'));
   const cfg={instance:'local',roots:[root],projectRoots:[project],includeText:true};
   const one=await f.run(local,['pi'],cfg,'one');
-  assert.equal(one.summary.complete,true);assert.equal(one.summary.records,4);
-  assert.equal(one.summary.exact_duplicates,4);
+  assert.equal(one.status,0);assert.equal(one.summary.complete,true);assert.equal(one.summary.records,5);
+  assert.equal(one.summary.exact_duplicates,5);
   assert.equal(one.rows.find(r=>r.payload?.entry_id==='a').occurred_at,null);
   assert.equal(one.rows.find(r=>r.payload?.entry_id==='c').payload.text,null);
   assert.equal(one.rows.filter(r=>r.payload?.parent_id==='a').length,2);
+  const proxy=one.rows.find(r=>r.payload?.entry_id?.startsWith('legacy-'));
+  assert(proxy.omissions.includes('id:proxy'));
   const two=await f.run(local,['pi'],cfg,'two');
   const combined=await f.run(local,['index'],{instance:'local',archives:[one.output,two.output]},'combined');
-  assert.equal(combined.summary.complete,true);assert.equal(combined.summary.records,4);
+  assert.equal(combined.status,0);assert.equal(combined.summary.complete,true);assert.equal(combined.summary.records,5);
   fs.writeFileSync(path.join(root,'nested','broken.jsonl'),'{bad\n');
   const partial=await f.run(local,['pi'],cfg,'partial');
-  assert.equal(partial.summary.complete,false);
+  assert.equal(partial.status,2);assert.equal(partial.summary.complete,false);
   const mixed=await f.run(local,['index'],{instance:'local',archives:[partial.output]},'mixed');
-  assert.equal(mixed.summary.complete,false);
-  assert.equal(mixed.summary.records,4);
+  assert.equal(mixed.status,2);assert.equal(mixed.summary.complete,false);
+  assert.equal(mixed.summary.records,5);
 });
 test('External DingTalk archives preserve message identity, reply links, unknown times and revisions', async t => {
   const f=fixture(t);
@@ -71,7 +77,7 @@ test('External DingTalk archives preserve message identity, reply links, unknown
   }
   const first=writeArchive('first',[a,b,c]),second=writeArchive('second',[a,revision]);
   const combined=await f.run(local,['index'],{instance:'local',archives:[first,second]},'combined');
-  assert.equal(combined.summary.complete,true);
+  assert.equal(combined.status,0);assert.equal(combined.summary.complete,true);
   assert.equal(combined.summary.records,4);
   assert.equal(combined.summary.exact_duplicates,1);
   assert.equal(combined.rows.filter(r=>r.activity_id===a.activity_id).length,2);
@@ -90,13 +96,13 @@ test('External DingTalk archives preserve message identity, reply links, unknown
   ];
   for (const [i,file] of rejected.entries()) {
     const result=await f.run(local,['index'],{instance:'local',archives:[file]},'reject-'+i);
-    assert.equal(result.summary.complete,false,file);
+    assert.equal(result.status,2,file);assert.equal(result.summary.complete,false,file);
     assert.equal(result.summary.records,0,file);
     assert.equal(result.rows.at(-1).errors[0].code,'source-archive-invalid');
   }
   const partial=writeArchive('partial',[a],{complete:false,errors:[{code:'source-unavailable'}]});
   const result=await f.run(local,['index'],{instance:'local',archives:[partial]},'partial-index');
-  assert.equal(result.summary.complete,false);
+  assert.equal(result.status,2);assert.equal(result.summary.complete,false);
   assert.equal(result.summary.records,1);
   assert.equal(result.rows.at(-1).scope.sources[0].errors[0].code,'source-unavailable');
   const removed=await f.run(local,['dingtalk'],{},'removed');
@@ -152,7 +158,29 @@ test('GitLab explicitly pages all states and finds participation through discuss
   fs.writeFileSync(bin,fake,{mode:0o700});
   const result=await f.run(gitlab,[],{instance:'test',host:'example.test',projectIds:[9],userIds:[7],
     authorEmails:['self@example.test'],includeText:true},'gitlab',{PATH:f.dir+path.delimiter+process.env.PATH});
-  assert.equal(result.summary.complete,true);assert.equal(result.summary.records,3);
+  assert.equal(result.status,0);assert.equal(result.summary.complete,true);assert.equal(result.summary.records,3);
   assert(result.rows.some(r=>r.entity_type==='mr-note'));
   assert(result.rows.some(r=>r.entity_type==='commit'));
+  assert.equal(result.rows.at(-1).scope.host,'example.test');
+  assert.deepEqual(result.rows.at(-1).scope.authorEmails,['self@example.test']);
+});
+test('Archive inputs reject invalid UTF-8 and source configurations reject invalid fields', async t => {
+  const f=fixture(t), root=fs.mkdtempSync(path.join(os.tmpdir(),'archive-utf8-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const row=record('other','work','item','1',{project_ref:null,actor_id:null,occurred_at:null,refs:[],omissions:[],payload:{text:'\uFFFD'}});
+  const manifest={schema_version:1,kind:'manifest',source:'other',source_instance_id:'work',scope:{},complete:true,records:1,exact_duplicates:0,errors:[],limitations:[],credential_filter:'x'};
+  const encoded=Buffer.from([JSON.stringify(row),JSON.stringify(manifest)].join('\n')+'\n');
+  const marker=Buffer.from('\uFFFD','utf8'), index=encoded.indexOf(marker);
+  const file=path.join(f.dir,'bad-utf8-input.jsonl');
+  fs.writeFileSync(file,Buffer.concat([encoded.subarray(0,index),Buffer.from([0xff]),encoded.subarray(index+marker.length)]));
+  const result=await f.run(local,['index'],{instance:'work',archives:[file]},'invalid-utf8');
+  assert.equal(result.status,2);assert.equal(result.summary.complete,false);assert.equal(result.summary.records,0);
+  assert.equal(result.rows.at(-1).errors[0].code,'source-archive-invalid');
+  const invalid=await f.run(local,['index'],{instance:'work',archives:[file],extra:1},'invalid-config');
+  assert.equal(invalid.status,1);assert.equal(invalid.summary.complete,false);assert(!fs.existsSync(invalid.output));
+  assert.throws(()=>redmineSource({instance:'x',projectIds:[1],userIds:[2],unknown:true}),/Unknown redmine config/);
+  assert.throws(()=>redmineSource({instance:'x',projectIds:[1],userIds:[2],includeText:'yes'}),/includeText/);
+  assert.throws(()=>gitlabSource({instance:'x',host:'bad/host',projectIds:[1],userIds:[2],authorEmails:['a@b']}),/invalid host/);
+  assert.throws(()=>gitlabSource({instance:'x',host:'example.test',projectIds:[1],userIds:[2],authorEmails:['A@b','a@b']}),/Duplicate authorEmails/);
+  assert.throws(()=>piSource({instance:'x',roots:[root],projectRoots:[root],includeToolText:1}),/includeToolText/);
 });

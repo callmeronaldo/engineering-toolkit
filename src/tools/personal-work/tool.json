@@ -175,7 +175,8 @@
       "environment": [],
       "timeoutMs": 3600000,
       "exitCodes": {
-        "0": "complete"
+        "0": "complete",
+        "2": "partial"
       }
     },
     "history-index": {
@@ -204,7 +205,8 @@
       "environment": [],
       "timeoutMs": 3600000,
       "exitCodes": {
-        "0": "complete"
+        "0": "complete",
+        "2": "partial"
       }
     }
   }

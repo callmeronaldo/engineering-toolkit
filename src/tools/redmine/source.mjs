@@ -1,16 +1,19 @@
 import client from './client.js';
-import { requireIds, requireIdentity, record, textField } from '../../core/activity-archive.mjs';
+import { requireIds, requireIdentity, record, textField, booleanOption, SourceFailure } from '../../core/activity-archive.mjs';
+import { keys } from '../../core/files.mjs';
 
 async function* pages(resource, query) {
   let offset = 0, total, seen = new Set();
   do {
-    const page = await client.request('GET', '/' + resource + '.json', { query: { ...query, limit: 100, offset } });
+    let page;
+    try { page = await client.request('GET', '/' + resource + '.json', { query: { ...query, limit: 100, offset } }); }
+    catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
     const rows = page[resource];
     total ??= page.total_count;
     if (!Array.isArray(rows) || !Number.isSafeInteger(total) || total < 0 || page.total_count !== total ||
-        page.offset !== offset || rows.length > 100 || offset + rows.length > total || (!rows.length && offset < total)) throw new Error('inconsistent pagination');
+        page.offset !== offset || rows.length > 100 || offset + rows.length > total || (!rows.length && offset < total)) throw new SourceFailure('inconsistent pagination');
     for (const row of rows) {
-      if (!Number.isSafeInteger(row.id) || seen.has(row.id)) throw new Error('duplicate or missing id');
+      if (!Number.isSafeInteger(row.id) || seen.has(row.id)) throw new SourceFailure('duplicate or missing id');
       seen.add(row.id); yield row;
     }
     offset += rows.length;
@@ -25,8 +28,9 @@ const assigned = (detail, users) => detail?.name === 'assigned_to_id' &&
   [detail.old_value, detail.new_value].some(v => users.has(assigneeId(v)));
 
 export function source(cfg) {
+  keys(cfg, ['instance', 'projectIds', 'userIds', 'includeText'], 'redmine config');
   const projects = requireIds(cfg.projectIds, 'projectIds'), users = requireIds(cfg.userIds, 'userIds');
-  const instance = requireIdentity(cfg.instance), includeText = cfg.includeText === true;
+  const instance = requireIdentity(cfg.instance), includeText = booleanOption(cfg.includeText, 'includeText');
   return {
     source: 'redmine', instance, scope: { projectIds: [...projects], userIds: [...users], includeText },
     limitations: ['visible-authorized-projects-only', 'non-atomic-pagination', 'deleted-or-inaccessible-issues-and-journals-unrecoverable', 'attachments-not-downloaded', 'private-journals-excluded'],
@@ -43,7 +47,10 @@ export function source(cfg) {
                 occurred_at: row.spent_on ?? null, refs: row.issue?.id ? ['redmine:issue:' + row.issue.id] : [],
                 payload: { hours: row.hours, activity: row.activity?.name ?? null, comments: textField(row.comments, includeText, omissions, 'comments') }, omissions }));
             }
-          } catch { archive.fail('time-entry-pagination-failed', { projectId, userId }); }
+          } catch (error) {
+            if (!(error instanceof SourceFailure)) throw error;
+            archive.fail('time-entry-pagination-failed', { projectId, userId });
+          }
         }
         const seenIssues = new Set();
         async function inspect(id) {
@@ -51,7 +58,7 @@ export function source(cfg) {
           seenIssues.add(id);
           try {
             const { issue } = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } });
-            if (issue?.id !== id || issue.project?.id !== projectId || !Array.isArray(issue.journals)) throw new Error('invalid issue');
+            if (issue?.id !== id || issue.project?.id !== projectId || !Array.isArray(issue.journals)) throw new SourceFailure('invalid issue');
             const journals = issue.journals.filter(j => j.private_notes !== true && (users.has(j.user?.id) || (j.details ?? []).some(d => assigned(d, users))));
             if (!users.has(issue.author?.id) && !users.has(issue.assigned_to?.id) && !journals.length && !relevantByTime.has(id)) return;
             const omissions = [];
@@ -75,14 +82,20 @@ export function source(cfg) {
                 occurred_at: journal.created_on ?? null, refs: ['redmine:issue:' + id], payload: { issue_id: id, own,
                   notes: textField(journal.notes, own && includeText, omitted, 'notes'), details }, omissions: omitted }));
             }
-          } catch { archive.fail('issue-detail-failed', { projectId, id }); }
+          } catch (error) {
+            if (!(error instanceof SourceFailure)) throw error;
+            archive.fail('issue-detail-failed', { projectId, id });
+          }
         }
         try {
           for await (const issue of pages('issues', { project_id: projectId, status_id: '*', sort: 'id:asc' })) {
             if (issue.project?.id !== projectId) { archive.fail('issue-scope-mismatch', issue.id); continue; }
             await inspect(issue.id);
           }
-        } catch { archive.fail('issue-pagination-failed', projectId); }
+        } catch (error) {
+          if (!(error instanceof SourceFailure)) throw error;
+          archive.fail('issue-pagination-failed', projectId);
+        }
         for (const id of relevantByTime) await inspect(id);
       }
     }

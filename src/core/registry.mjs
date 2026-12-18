@@ -45,7 +45,7 @@ export function loadTool(directory) {
     contracts.push([name, base]);
     for (const [resource, variant] of Object.entries(variants)) {
       check(idPattern.test(resource), 'INVALID', `${id}.${name}: invalid resource`);
-      keys(variant, ['legacy', 'args', 'parameters', 'output', 'timeoutMs', 'effect', 'environment'], `${name}.${resource}`);
+      keys(variant, ['legacy', 'args', 'parameters', 'output', 'timeoutMs', 'effect', 'environment', 'exitCodes'], `${name}.${resource}`);
       check(variant.effect === undefined || (base.effect === 'remote-write' && variant.effect === 'local-write'),
         'INVALID', `${name}.${resource}: invalid effect override`);
       check(object(variant.parameters) && !Object.hasOwn(variant.parameters, 'resource') && Array.isArray(variant.args),
