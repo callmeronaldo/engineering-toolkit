@@ -20,4 +20,4 @@ description: 编写和检查 C/C++、审查代码变更、按明确请求理解�
 - 编码与自检：按需查阅[编码规范](references/cpp/style.md)、[检索速查](references/cpp/shell-tools.md)或[静态检查](references/cpp/static-check.md)。
 - C/C++ 审查：另读 [C++ 专项审查](references/review/cpp.md)。
 
-通用动作仅支持只读定位编译数据库。执行前用 `toolkit info code` 核对参数。项目检查以目标仓库规范为准。使用项目适配前，确认其已启用且适用于当前任务。
+通用动作仅支持只读定位编译数据库。执行前用 `toolkit info code find-compile-db` 核对参数。项目检查以目标仓库规范为准。使用项目适配前，确认其已启用且适用于当前任务。
