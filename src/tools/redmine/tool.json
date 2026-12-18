@@ -22,7 +22,8 @@
     "references/draft-reply.md",
     "references/issue-writes.md",
     "references/textile.md",
-    "package.json"
+    "package.json",
+    "history-export.mjs"
   ],
   "requires": [
 
@@ -323,6 +324,16 @@
             "outputDir": {"type": "string", "required": true, "flag": "--output-dir"}
           },
           "effect": "local-write"
+        },
+        "activity-archive": {
+          "args": ["activity-archive"],
+          "parameters": {
+            "config": {"type": "string", "required": true, "flag": "--config", "file": true},
+            "output": {"type": "string", "required": true, "flag": "--output"}
+          },
+          "effect": "local-write",
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
+          "timeoutMs": 3600000
         }
       }
     },

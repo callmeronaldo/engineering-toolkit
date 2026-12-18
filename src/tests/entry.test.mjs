@@ -135,7 +135,7 @@ test('test guidance separates isolated workload data from product catalogs and d
 
 test('comment guidance preserves approval boundaries and does not claim a publish action', () => {
   const tool = loadTool(path.join(projectRoot, 'src/tools/gitlab'));
-  assert.deepEqual(Object.keys(tool.definition.actions), ['mr-snapshot', 'mr-collect', 'mr-list']);
+  assert.deepEqual(Object.keys(tool.definition.actions), ['mr-snapshot', 'mr-collect', 'mr-list', 'history-export']);
   assert.deepEqual(tool.definition.requires, []);
   const body = text('src/tools/gitlab/references/comment.md');
   for (const boundary of [

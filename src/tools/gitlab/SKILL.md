@@ -10,3 +10,5 @@ description: 查询 GitLab 项目、MR、Issue、提交和流水线，或起草�
 - MR 审阅产生的草稿及新建 MR 行内审阅评论，必须使用 `toolkit resource mr references/review.md` 的快照、预览、批准和防重发流程，不能用普通评论流程绕过。
 
 获取指引不授权写入；查询、评论和 MR 审阅的权限边界分别适用。
+
+全历史归档使用 `toolkit info gitlab history-export`，明确项目、身份、主机及本地输出范围，按 local-write 预览确认后执行。

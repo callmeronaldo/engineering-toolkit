@@ -1,0 +1,150 @@
+// Shared built-in archive contract. No network, model calls or credential discovery.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+export const hash = value => crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])]));
+  return value;
+}
+export const digest = value => hash(JSON.stringify(canonical(value)));
+export function requireIds(value, name) {
+  if (!Array.isArray(value) || !value.length || value.some(x => !Number.isSafeInteger(x) || x < 1) || new Set(value).size !== value.length) throw new Error('Invalid ' + name);
+  return new Set(value);
+}
+export function requireStrings(value, name) {
+  if (!Array.isArray(value) || !value.length || value.some(x => typeof x !== 'string' || !x.trim()) || new Set(value).size !== value.length) throw new Error('Invalid ' + name);
+  return new Set(value);
+}
+export function requireIdentity(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9._-]{1,80}$/.test(value)) throw new Error('Invalid instance alias');
+  return value;
+}
+export function readConfig() {
+  const { values } = parseArgs({ options: { config: { type: 'string' }, output: { type: 'string' } }, strict: true });
+  if (!values.config || !values.output) throw new Error('Both --config and --output are required');
+  const config = JSON.parse(fs.readFileSync(values.config, 'utf8'));
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid config');
+  return { config, output: values.output };
+}
+const sensitive = /(?:密码|口令|密钥|凭据|authorization\s*[:=]|(?:password|passwd|token|secret|api[_-]?key|private[_-]?key)\s*[:=：]|\bbearer\s+\S+|-----BEGIN [^-]*PRIVATE KEY-----|https?:\/\/[^\s/@]+:[^\s/@]+@)/i;
+export function textField(value, enabled, omissions, field) {
+  if (typeof value !== 'string' || !value) return null;
+  if (!enabled || sensitive.test(value)) {
+    omissions.push(field + (enabled ? ':possible-credential' : ':text-disabled'));
+    return null;
+  }
+  return value;
+}
+export function record(source, instance, entityType, entityId, fields) {
+  const identity = [source, instance, entityType, String(entityId)];
+  const result = { schema_version: 1, kind: 'activity', activity_id: digest(identity),
+    source, source_instance_id: instance, entity_type: entityType, entity_id: String(entityId),
+    ...fields };
+  return { ...result, revision: digest(result) };
+}
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+const stringList = value => Array.isArray(value) && value.every(nonempty);
+const scalar = value => value === null || nonempty(value) || Number.isSafeInteger(value);
+const count = value => Number.isSafeInteger(value) && value >= 0;
+const sources = new Set(['redmine', 'gitlab', 'pi', 'dingtalk']);
+const nullableString = value => value === null || typeof value === 'string';
+const nullableId = value => value === null || nonempty(value);
+
+// External producers use the same collision-free, instance-scoped identity.
+export function messageEntityId(conversationId, messageId) {
+  if (!nonempty(conversationId) || !nonempty(messageId)) throw new Error('Invalid message identity');
+  return JSON.stringify([conversationId, messageId]);
+}
+function offsetTimestamp(value) {
+  if (value === null) return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value)) return false;
+  const day = new Date(value.slice(0,10) + 'T00:00:00Z');
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0,10) === value.slice(0,10) && Number.isFinite(Date.parse(value));
+}
+function validateDingTalk(row) {
+  const p = row.payload;
+  const keys = ['conversation_id','message_id','message_type','text','reply_to_message_id','conversation_name','mentioned_actor_ids','source_locator'];
+  if (row.entity_type !== 'message' || !nonempty(p.conversation_id) || !nonempty(p.message_id) ||
+      row.entity_id !== messageEntityId(p.conversation_id, p.message_id) ||
+      !nullableId(row.actor_id) || !nullableId(row.project_ref) || !offsetTimestamp(row.occurred_at) ||
+      !nullableString(p.message_type) || !nullableString(p.text) || !nullableId(p.reply_to_message_id) ||
+      Object.keys(p).some(k => !keys.includes(k)) ||
+      (Object.hasOwn(p,'conversation_name') && !nullableString(p.conversation_name)) ||
+      (Object.hasOwn(p,'mentioned_actor_ids') && !stringList(p.mentioned_actor_ids)) ||
+      (Object.hasOwn(p,'source_locator') && !nullableString(p.source_locator))) throw new Error('Invalid DingTalk message contract');
+  if (p.reply_to_message_id !== null &&
+      !row.refs.includes('dingtalk:message:' + messageEntityId(p.conversation_id,p.reply_to_message_id))) throw new Error('Missing DingTalk reply reference');
+}
+export function validateActivity(row) {
+  if (!object(row) || row.kind !== 'activity' || row.schema_version !== 1 ||
+      !sources.has(row.source) || !nonempty(row.entity_type) || !nonempty(row.entity_id) ||
+      !scalar(row.project_ref) || !scalar(row.actor_id) ||
+      !(row.occurred_at === null || nonempty(row.occurred_at) || Number.isFinite(row.occurred_at)) ||
+      !stringList(row.refs) || !stringList(row.omissions) || !object(row.payload)) throw new Error('Invalid activity fields');
+  requireIdentity(row.source_instance_id);
+  const { revision, ...body } = row;
+  if (digest(body) !== revision || digest([row.source,row.source_instance_id,row.entity_type,row.entity_id]) !== row.activity_id) throw new Error('Invalid activity checksum');
+  if (row.source === 'dingtalk') validateDingTalk(row);
+}
+export function validateManifest(manifest, stats) {
+  if (!object(manifest) || manifest.kind !== 'manifest' || manifest.schema_version !== 1 ||
+      !sources.has(manifest.source) || !object(manifest.scope) ||
+      !count(manifest.records) || manifest.records !== stats.records || !count(manifest.exact_duplicates) ||
+      typeof manifest.complete !== 'boolean' || !Array.isArray(manifest.errors) ||
+      manifest.errors.some(e => !object(e) || !nonempty(e.code)) ||
+      manifest.complete !== (manifest.errors.length === 0) ||
+      !stringList(manifest.limitations) || !nonempty(manifest.credential_filter)) throw new Error('Invalid source manifest');
+  requireIdentity(manifest.source_instance_id);
+  if (stats.identities.size > 1 || (stats.identities.size === 1 &&
+      !stats.identities.has(JSON.stringify([manifest.source, manifest.source_instance_id])))) throw new Error('Source identity mismatch');
+  if (manifest.source === 'dingtalk') {
+    const allowed = requireStrings(manifest.scope.conversationIds, 'conversationIds');
+    if ([...stats.conversations].some(id => !allowed.has(id))) throw new Error('DingTalk conversation outside manifest scope');
+  }
+  return manifest;
+}
+export function outputArchive(output, source, instance, scope, limits) {
+  // Explicit private destination, never in the toolkit checkout. Do not overwrite or follow a target symlink.
+  if (typeof output !== 'string' || !path.isAbsolute(output)) throw new Error('Absolute output path required');
+  const root = fs.realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
+  const parent = fs.realpathSync(path.dirname(path.resolve(output)));
+  const target = path.join(parent, path.basename(output));
+  const relative = path.relative(root, target);
+  if (relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))) throw new Error('Output must be outside toolkit checkout');
+  const fd = fs.openSync(target, 'wx', 0o600);
+  let count = 0, duplicates = 0;
+  const seen = new Set(), errors = [];
+  const emit = obj => fs.writeFileSync(fd, JSON.stringify(obj) + '\n', 'utf8');
+  return {
+    add(row) {
+      const key = row.activity_id + ':' + row.revision;
+      if (seen.has(key)) { duplicates++; return; }
+      seen.add(key); emit(row); count++;
+    },
+    fail(code, locator = null) { errors.push({ code, locator }); },
+    close() {
+      const manifest = { schema_version: 1, kind: 'manifest', source, source_instance_id: instance,
+        scope, complete: errors.length === 0, records: count, exact_duplicates: duplicates,
+        errors, limitations: limits, credential_filter: 'heuristic-not-a-disclosure-approval' };
+      try { emit(manifest); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      return { ...manifest, output: target };
+    }
+  };
+}
+export function finish(archive) {
+  const result = archive.close();
+  // No raw work text on stdout, including on partial failure.
+  const { scope, errors, limitations, ...summary } = result;
+  console.log(JSON.stringify({ ...summary, error_count: errors.length, limitation_count: limitations.length }));
+  if (!result.complete) process.exitCode = 1;
+}
+export async function main(run) {
+  try { const { config, output } = readConfig(); await run(config, output); }
+  catch { console.log(JSON.stringify({ complete: false, error: 'invalid-config-or-archive-failure' })); process.exitCode = 1; }
+}
