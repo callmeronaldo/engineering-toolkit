@@ -70,7 +70,7 @@ CLI 不向脚本发送交互 stdin；需要交互登录的工具不适合直接�
 
 动作可声明非空 `variants`，以资源名为键。`run` 使用输入中的 `resource` 选择准确契约，再校验该资源的字段、文件和确认摘要。`info ID ACTION.RESOURCE` 查看展开的契约。没有 `variants` 的动作不变。
 
-每个资源须提供完整的 `args` 和 `parameters`，不得把 `resource` 作为普通参数。可覆盖 `output`、`timeoutMs`、`environment` 和 `exitCodes`；覆盖的退出码仍须满足 0..125 与标签非空规则。只有远端写入组可将单项效果改为本地写入，不能将写入放入只读组。已发布的旧动作名可用唯一的 `legacy` 保留原输入，不再出现在动作清单中。
+每个资源须提供完整的 `args` 和 `parameters`，不得把 `resource` 作为普通参数。可覆盖 `output`、`timeoutMs`、`environment` 和 `exitCodes`；覆盖的退出码仍须满足 0..125 与标签非空规则。只有远端写入组可将单项效果改为本地写入，不能将写入放入只读组。
 
 ## 私有适配的版本与恢复
 

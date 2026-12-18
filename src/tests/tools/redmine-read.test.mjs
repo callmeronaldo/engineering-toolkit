@@ -47,16 +47,16 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
     REDMINE_BASE_URL: `http://127.0.0.1:${server.address().port}/redmine` };
   const cli = (...args) => promisify(execFile)(process.execPath, [path.join(projectRoot, 'toolkit'), ...args], { cwd: root, env });
   await cli('init', '--yes');
-  async function query(name, input) {
-    fs.writeFileSync(path.join(root, 'input.json'), JSON.stringify(input));
-    const result = await cli('run', 'redmine', name, '--input', 'input.json');
+  async function query(resource, input) {
+    fs.writeFileSync(path.join(root, 'input.json'), JSON.stringify({ ...input, resource }));
+    const result = await cli('run', 'redmine', 'read', '--input', 'input.json');
     return JSON.parse(result.stdout).stdout;
   }
-  const detail = await query('issue-get', { issueId: 17 });
+  const detail = await query('issue', { issueId: 17 });
   assert.match(detail, /Fixture[\s\S]*image.png[\s\S]*ai_readable_image: true/);
   assert.match(detail, /4 Component: \[set\]\n- 5 Branch: \[empty\]/);
   assert.doesNotMatch(detail, /private-value|功能测试/);
-  const classify = classificationId => query('issue-get', { issueId: 17, classificationId });
+  const classify = classificationId => query('issue', { issueId: 17, classificationId });
   assert.deepEqual(JSON.parse(await classify(6)), { issueId: 17, id: 6, name: '测试类型', value: '功能测试' });
   await assert.rejects(classify(4));
   await assert.rejects(classify(7));
@@ -69,8 +69,8 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
   const params = requests.at(-1).searchParams;
   assert.equal(params.get('wiki_pages'), '1');
   assert.equal(params.get('titles_only'), '1');
-  assert.match(await query('wiki-get', { projectIdentifier: 'demo', title: 'A B' }), /fixture content/);
-  assert.match(await query('wiki-list', { projectIdentifier: 'demo' }), /Notes\n- version: 3/);
+  assert.match(await query('wiki-page', { projectIdentifier: 'demo', title: 'A B' }), /fixture content/);
+  assert.match(await query('wiki-pages', { projectIdentifier: 'demo' }), /Notes\n- version: 3/);
   const users = await query('user-search', { q: 'alex' });
   assert.match(users, /Alex[\s\S]*fallback/);
   assert.doesNotMatch(users, /Other/);

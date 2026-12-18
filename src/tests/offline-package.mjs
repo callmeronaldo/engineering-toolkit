@@ -102,7 +102,7 @@ try {
   assert(fs.readFileSync(newState).equals(saved));
   assert.equal(current(['info', 'plan-review']).enabled, false);
   assert.equal(current(['info', 'api-test']).registered, false);
-  assert(current(['info', 'redmine', 'activity-period']).available);
+  assert(current(['info', 'redmine', 'read.activity-summary']).available);
   assert.match(current(['skill', 'fixture-project']).content, /Original project rules/);
   assert.notEqual(current([...action, '--dry-run']).confirmation, preview);
   current([...action, '--confirm', preview], 'CONFIRMATION');

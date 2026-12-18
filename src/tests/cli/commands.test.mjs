@@ -89,7 +89,12 @@ test('list is concise while info preserves details for unavailable tools', t => 
   assert.deepEqual(listed, { id: info.id, title: info.title, registered: false, enabled: false, available: false, reason: 'Not registered (new or removed)' });
   assert.equal(info.skill, 'SKILL.md');
   assert.equal(info.manualOnly, false);
-  assert.equal(info.definition.id, 'code');
+  assert.equal(info.id, 'code');
+  assert.equal(info.definition.actions['find-compile-db'].effect, 'read');
+  assert(!Object.hasOwn(info.definition, 'resources'));
+  const full = s.invoke(['info','code','--full']).data;
+  assert.equal(full.definition.id, 'code');
+  assert(full.definition.resources.includes('SKILL.md'));
   assert.match(info.digest, /^[a-f0-9]{64}$/);
   const validated = s.invoke(['validate']).data.tools.find(tool => tool.id === 'code');
   assert.equal(validated.skill, info.skill);
@@ -108,13 +113,39 @@ test('list and info default to readable text and keep JSON available', t => {
   assert.match(list.stdout, /^[\x20-\x7e\n]*$/);
   const info = s.raw(['info','code']);
   assert.equal(info.status, 0);
-  for (const part of ['Tool: code', 'Status: Unavailable:', 'SHA-256:', 'Resources:', 'Actions:', 'find-compile-db:', 'required: true', 'effect: read', 'Missing dependencies:']) {
+  for (const part of ['Tool: code', 'Status: Unavailable:', 'SHA-256:', 'Actions:', 'find-compile-db:', 'effect: read', 'Missing dependencies:']) {
     assert(info.stdout.includes(part), part);
   }
+  assert.doesNotMatch(info.stdout, /Resources:|required: true/);
   assert.match(info.stdout, /^[\x20-\x7e\n]*$/);
+  const fullText = s.raw(['info','code','--full']);
+  for (const part of ['Resources:', 'required: true']) assert(fullText.stdout.includes(part), part);
   assert.equal(s.invoke(['list','--json']).data.tools.length, 11);
   assert.equal(s.invoke(['info','code','--json']).data.definition.actions['find-compile-db'].effect, 'read');
+  assert(!Object.hasOwn(s.invoke(['info','code','--json']).data.definition.actions['find-compile-db'], 'parameters'));
+  assert.equal(s.invoke(['info','code','find-compile-db','--json']).data.definition.actions['find-compile-db'].parameters.root.required, true);
+  assert.equal(s.invoke(['info','code','--full','find-compile-db']).output.error.code, 'USAGE');
   assert(!fs.existsSync(s.state));
+});
+
+test('JSON output is compact by default and --pretty preserves the parsed content', t => {
+  const s = setup(t);
+  const compact = s.invoke(['info','code']);
+  assert.equal(compact.stdout.split('\n').length, 2);
+  const pretty = s.raw(['info','code','--json','--pretty']);
+  assert.equal(pretty.status, 0);
+  assert(pretty.stdout.includes('\n  "ok"'));
+  assert.deepEqual(JSON.parse(pretty.stdout), compact.output);
+  const error = s.raw(['info','missing']);
+  assert.equal(error.status, 2);
+  assert.equal(error.stdout.includes('\n  '), false);
+  assert.equal(JSON.parse(error.stdout).error.code, 'NOT_FOUND');
+  const p = s.plugin(); s.register(p);
+  const plan = s.invoke(['run','sample','echo','--input',s.writeInput({text:'x'}),'--dry-run']).data;
+  const run = s.raw(['run','sample','echo','--input',s.writeInput({text:'x'}),'--confirm',plan.confirmation,'--pretty']);
+  assert.equal(run.status, 0);
+  assert(run.stdout.includes('\n  "ok"'));
+  assert.equal(JSON.parse(run.stdout).ok, true);
 });
 
 test('CLI defaults to the Pi adapter state without altering either existing state', t => {
@@ -170,20 +201,22 @@ test('built-in source updates remain available but invalidate non-read action pr
 
 test('info ID ACTION scopes the contract without running or enabling the action', t => {
   const s = setup(t);
-  const full = s.invoke(['info', 'redmine']).data;
-  const single = s.invoke(['info', 'redmine', 'issue-get']).data;
+  const index = s.invoke(['info', 'redmine']).data;
+  assert.deepEqual(index.actions, ['read', 'create', 'update', 'delete']);
+  assert.deepEqual(Object.keys(index.definition.actions), ['read', 'create', 'update', 'delete']);
+  assert.deepEqual(index.definition.actions.read.variants.includes('issue'), true);
+  assert(!Object.hasOwn(index.definition, 'resources'));
+  const full = s.invoke(['info', 'redmine', '--full']).data;
+  const single = s.invoke(['info', 'redmine', 'read.issue']).data;
   assert.equal(single.available, false);
   assert.equal(single.digest, full.digest);
-  assert.deepEqual(single.actions, ['issue-get']);
-  assert.deepEqual(full.actions, ['read', 'create', 'update', 'delete']);
-  const read = s.invoke(['info', 'redmine', 'read.issue']).data;
-  assert.deepEqual(single.definition.actions, { 'issue-get': read.definition.actions['read.issue'] });
-  assert.deepEqual(single.dependencies, { 'issue-get': read.dependencies['read.issue'] });
+  assert.deepEqual(single.actions, ['read.issue']);
   assert(!Object.hasOwn(single.definition, 'resources'));
-  const text = s.raw(['info', 'redmine', 'issue-get']);
+  const text = s.raw(['info', 'redmine', 'read.issue']);
   assert.equal(text.status, 0);
-  assert.match(text.stdout, /issue-get:[\s\S]*issueId:/);
+  assert.match(text.stdout, /read\.issue:[\s\S]*issueId:/);
   assert.doesNotMatch(text.stdout, /issue-create:|Resources:|Entries:/);
+  assert.equal(s.invoke(['info', 'redmine', 'issue-get']).output.error.code, 'ACTION');
   for (const name of ['issue', 'constructor', 'toString']) {
     assert.equal(s.invoke(['info', 'redmine', name]).output.error.code, 'ACTION');
   }
@@ -193,21 +226,21 @@ test('info ID ACTION scopes the contract without running or enabling the action'
 
 test('info selects several contracts in request order or rejects the entire selection', t => {
   const s = setup(t);
-  const names = ['user-my-id', 'time-entry-period', 'activity-period', 'issue-get'];
-  const full = s.invoke(['info', 'redmine']).data;
+  const names = ['read.current-user', 'read.time-report', 'read.activity-summary', 'read.issue'];
+  const full = s.invoke(['info', 'redmine', '--full']).data;
   const selected = s.invoke(['info', 'redmine', ...names, names[0]]).data;
   assert.deepEqual(selected.actions, names);
   assert.deepEqual(Object.keys(selected.definition.actions), names);
   assert.deepEqual(Object.keys(selected.dependencies), names);
   for (const name of names) {
-    const variant = Object.values(full.definition.actions.read.variants).find(v => v.legacy === name);
+    const variant = full.definition.actions.read.variants[name.slice('read.'.length)];
     assert.deepEqual(selected.definition.actions[name].parameters, variant.parameters);
     assert.deepEqual(selected.dependencies[name], full.dependencies.read);
   }
   const text = s.raw(['info', 'redmine', ...names]);
-  assert.match(text.stdout, /user-my-id:[\s\S]*time-entry-period:[\s\S]*activity-period:[\s\S]*issue-get:/);
+  for (const name of names) assert.match(text.stdout, new RegExp(`${name}:[\\s\\S]*`));
   assert.doesNotMatch(text.stdout, /issue-create:|Resources:/);
-  const invalid = s.invoke(['info', 'redmine', 'issue-get', 'constructor']);
+  const invalid = s.invoke(['info', 'redmine', 'read.issue', 'constructor']);
   assert.equal(invalid.output.error.code, 'ACTION');
   assert.equal(invalid.data, undefined);
   assert(!fs.existsSync(s.state));
@@ -224,7 +257,8 @@ test('text output preserves external data without emitting terminal control char
     assert(result.stdout.includes('Example\\u001b[31m'));
   }
   assert(s.raw(['info','sample']).stdout.includes('First line\\nSecond line'));
-  assert.equal(s.invoke(['info','sample','--json']).data.definition.description, 'First line\nSecond line');
+  assert.equal(s.invoke(['info','sample','--json']).data.description, 'First line\nSecond line');
+  assert.equal(s.invoke(['info','sample','--full','--json']).data.definition.description, 'First line\nSecond line');
 });
 
 test('an existing installation must explicitly register and enable removed GitLab guidance', t => {
@@ -398,19 +432,21 @@ sys.exit(child.wait(timeout=5))
 
   const rejected = await review('no');
   assert.equal(rejected.code, 2);
-  assert(rejected.output.includes('"code": "CONFIRMATION"'));
+  assert(rejected.output.includes('"code":"CONFIRMATION"'));
   assert(rejected.output.includes(s.state));
   assert(rejected.output.includes(p.folder));
   assert(rejected.output.includes(digest));
+  assert(rejected.output.includes('parameters:'));
+  assert(rejected.output.includes('text:'));
   assert.equal(fs.readFileSync(s.state, 'utf8'), original);
   const eof = await review(null);
   assert.equal(eof.code, 2);
-  assert(eof.output.includes('"code": "CONFIRMATION"'));
+  assert(eof.output.includes('"code":"CONFIRMATION"'));
   assert.equal(fs.readFileSync(s.state, 'utf8'), original);
 
   const changed = await review('yes', () => fs.appendFileSync(path.join(p.folder,'script.mjs'), '\n// changed during review'));
   assert.equal(changed.code, 2);
-  assert(changed.output.includes('"code": "TRUST"'));
+  assert(changed.output.includes('"code":"TRUST"'));
   assert.equal(fs.readFileSync(s.state, 'utf8'), original);
 
   const accepted = await review('yes');
@@ -422,7 +458,7 @@ sys.exit(child.wait(timeout=5))
 
   const concurrent = await review('yes', () => assert.equal(s.invoke(['disable','sample']).status, 0));
   assert.equal(concurrent.code, 2);
-  assert(concurrent.output.includes('"code": "TRUST"'));
+  assert(concurrent.output.includes('"code":"TRUST"'));
   assert.equal(s.invoke(['info','sample']).data.enabled, false);
 });
 
@@ -468,8 +504,8 @@ test('argv preserves spaces, quotes and shell metacharacters; invalid inputs are
 test('run explains --input - when called with a stdin path or Bash process substitution', t => {
   const s = setup(t);
   assert.equal(s.invoke(['init','--yes']).status, 0);
-  const args = ['run','redmine','issue-get','--dry-run','--input'];
-  const input = JSON.stringify({issueId: 1});
+  const args = ['run','redmine','read','--dry-run','--input'];
+  const input = JSON.stringify({resource: 'issue', issueId: 1});
   const bash = spawnSync('bash', ['-c', '"$@" <(printf \'%s\' "$INPUT_JSON")', 'bash', process.execPath, executable, ...args], {
     cwd: s.root, env: {...s.env, INPUT_JSON: input}, encoding: 'utf8', timeout: 5000,
   });
@@ -764,20 +800,20 @@ test('a colliding read waits for the active action without replaying it', async 
 
 test('packaged action contracts preserve Git comparison semantics and private data consent', t => {
   const s=setup(t); s.invoke(['init','--yes']);
-  const info=s.invoke(['info','mr']).data;
+  const info=s.invoke(['info','mr','--full']).data;
   assert.deepEqual(info.definition.actions['compare-refs'].exitCodes,{'0':'same','1':'different'});
   const mr=info.definition.actions;
-  assert.equal(s.invoke(['info','gitlab']).data.definition.actions['mr-snapshot'].timeoutMs,150000);
-  assert.equal(s.invoke(['info','gitlab']).data.definition.actions['mr-collect'].timeoutMs,660000);
+  assert.equal(s.invoke(['info','gitlab','mr-snapshot']).data.definition.actions['mr-snapshot'].timeoutMs,150000);
+  assert.equal(s.invoke(['info','gitlab','mr-collect']).data.definition.actions['mr-collect'].timeoutMs,660000);
   assert.equal(mr.publish.timeoutMs,660000);
   const collect=['run','gitlab','mr-collect','--input',s.writeInput({url:'https://gitlab.example.test/group/project/-/merge_requests/7'}),'--dry-run'];
   assert.equal(s.invoke(collect).data.timeoutMs,660000);
   assert.equal(s.invoke([...collect,'--timeout','300000']).data.timeoutMs,300000);
-  const activity=s.invoke(['info','personal-work']).data.definition.actions['pi-activity'];
+  const activity=s.invoke(['info','personal-work','pi-activity']).data.definition.actions['pi-activity'];
   assert.equal(activity.parameters.root.required,false); assert.equal(activity.effect,'private-read');
   assert.equal(s.invoke(['run','personal-work','pi-activity','--input',s.writeInput({start:'2026-01-01',end:'2026-01-01',root:s.root})]).output.error.code,'INPUT');
   const tool=loadTool(path.join(projectRoot,'src','tools','redmine'));
-  const plan=prepare(tool,'time-entry-create',{issueId:1,hours:2,activityId:3,spentOn:'2026-01-01',comments:'test'},s.root);
+  const plan=prepare(tool,'create',{resource:'time-entry',issueId:1,hours:2,activityId:3,spentOn:'2026-01-01',comments:'test'},s.root);
   assert.equal(plan.effect,'remote-write'); assert(plan.requiresConfirmation);
   assert(plan.args.includes('--no-cache'));
   for(const url of ['https://user:fixture-secret@gitlab.example.com/g/p/-/merge_requests/1','https://gitlab.example.com/g/p/-/merge_requests/1?private_token=fixture-secret']) {
@@ -812,30 +848,30 @@ test('Redmine wrapper only contacts local mock, rejects redirects, and never ove
     let text='';child.stdout.on('data',chunk=>text+=chunk); const [code]=await once(child,'close');
     return {code,body:JSON.parse(text)};
   }
-  const query=await invoke(['run','redmine','user-my-id']);
+  const query=await invoke(['run','redmine','read','--input',s.writeInput({resource:'current-user'})]);
   assert.equal(query.code,0);assert(query.body.stdout.includes('7'));assert.equal(writes,0);
   const cache=path.join(s.root,'.cache/skills/redmine/versions.json'); fs.mkdirSync(path.dirname(cache),{recursive:true});
   const stale=JSON.stringify({cached_at:new Date().toISOString(),total_versions:1,versions:{999:{id:999,name:'other-instance'}}}); fs.writeFileSync(cache,stale);
-  const versions=await invoke(['run','redmine','version-list']);
+  const versions=await invoke(['run','redmine','read','--input',s.writeInput({resource:'versions'})]);
   assert.equal(versions.body.data.total_versions,0); assert.equal(versions.body.data.cache_path,null);
   assert.equal(fs.readFileSync(cache,'utf8'),stale);
   redirect=true;
-  const redirected=await invoke(['run','redmine','user-my-id']);
+  const redirected=await invoke(['run','redmine','read','--input',s.writeInput({resource:'current-user'})]);
   assert.equal(redirected.body.ok,false);assert(!JSON.stringify(redirected).includes('offline-fixture'));assert.equal(redirectedRequests,0);
   redirect=false;failure=true;
-  const rejected=await invoke(['run','redmine','user-my-id']);assert.equal(rejected.body.ok,false);assert(!JSON.stringify(rejected).includes('server-private-secret'));
+  const rejected=await invoke(['run','redmine','read','--input',s.writeInput({resource:'current-user'})]);assert.equal(rejected.body.ok,false);assert(!JSON.stringify(rejected).includes('server-private-secret'));
   failure=false;
   const output=path.join(s.root,'attachment'); fs.writeFileSync(output,'preserve');
-  const args=['run','redmine','attachment-download','--input',s.writeInput({attachmentId:1,output})];
+  const args=['run','redmine','create','--input',s.writeInput({resource:'attachment-file',attachmentId:1,output})];
   const preview=await invoke([...args,'--dry-run']);
   const denied=await invoke(args);assert.equal(denied.body.error.code,'CONFIRMATION');
   const download=await invoke([...args,'--confirm',preview.body.data.confirmation]);
   assert.equal(download.body.ok,false);assert.equal(fs.readFileSync(output,'utf8'),'preserve');
-  const invalidArgs=['run','redmine','time-entry-create','--input',s.writeInput({issueId:1,hours:2,activityId:3,spentOn:'2026-02-30',comments:'fixture'})];
+  const invalidArgs=['run','redmine','create','--input',s.writeInput({resource:'time-entry',issueId:1,hours:2,activityId:3,spentOn:'2026-02-30',comments:'fixture'})];
   const invalidPreview=await invoke([...invalidArgs,'--dry-run']);
   const invalid=await invoke([...invalidArgs,'--confirm',invalidPreview.body.data.confirmation]);
   assert.equal(invalid.body.ok,false); assert.equal(writes,0);
-  s.writeInput({issueId:1,hours:2,activityId:3,spentOn:'2026-01-01',comments:'fixture'});
+  s.writeInput({resource:'time-entry',issueId:1,hours:2,activityId:3,spentOn:'2026-01-01',comments:'fixture'});
   const validPreview=await invoke([...invalidArgs,'--dry-run']);
   const created=await invoke([...invalidArgs,'--confirm',validPreview.body.data.confirmation]);
   assert.equal(created.body.ok,true);assert.equal(created.body.data.time_entry.id,99);assert.equal(writes,1);
@@ -857,8 +893,8 @@ test('Redmine issue-create requires exact confirmation and returns a created iss
   t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
   const baseUrl=`http://127.0.0.1:${server.address().port}/redmine/`;
   const env={...s.env,REDMINE_BASE_URL:baseUrl,REDMINE_API_KEY:'offline-fixture'};
-  const input={projectId:1,subject:'新建任务',description:'h2. 内容\n\n* 第一项\n* 第二项',trackerId:2,assignedToId:3,statusId:4,priorityId:5,fixedVersionId:6,parentIssueId:7};
-  const args=['run','redmine','issue-create','--input',s.writeInput(input)];
+  const input={resource:'issue',projectId:1,subject:'新建任务',description:'h2. 内容\n\n* 第一项\n* 第二项',trackerId:2,assignedToId:3,statusId:4,priorityId:5,fixedVersionId:6,parentIssueId:7};
+  const args=['run','redmine','create','--input',s.writeInput(input)];
   async function invoke(extra=[]) {
     const child=spawn(process.execPath,[executable,...args,...extra],{cwd:s.root,env,stdio:['ignore','pipe','pipe']});
     let text=''; child.stdout.on('data',chunk=>text+=chunk); const [code]=await once(child,'close');
@@ -884,7 +920,7 @@ test('Redmine issue-create requires exact confirmation and returns a created iss
   const created=await confirm(plan);
   assert.equal(created.code,0); assert.equal(created.body.ok,true); assert.equal(created.body.data.issue.id,99);
   assert.deepEqual(requests,[{method:'POST',url:'/redmine/issues.json',key:'offline-fixture',body:{issue:{project_id:'1',subject:input.subject,description:input.description,tracker_id:'2',assigned_to_id:'3',status_id:'4',priority_id:'5',fixed_version_id:'6',parent_issue_id:'7'}}}]);
-  s.writeInput({projectId:1,subject:'minimal'});
+  s.writeInput({resource:'issue',projectId:1,subject:'minimal'});
   const minimal=await preview();
   assert.equal((await confirm(minimal)).body.ok,true);
   assert.deepEqual(requests[1].body,{issue:{project_id:'1',subject:'minimal'}});
@@ -950,7 +986,7 @@ test('Redmine issue creation options and custom fields follow project and tracke
     let text=''; child.stdout.on('data',chunk=>text+=chunk); await once(child,'close');
     return JSON.parse(text);
   }
-  const options=await invoke('issue-create-options',{projectId:1,trackerId:2});
+  const options=await invoke('read',{resource:'issue-fields',projectId:1,trackerId:2});
   assert.equal(options.ok,true);
   assert.equal(options.data.field_scope,'tracker');
   assert.deepEqual(options.data.custom_fields,fields.slice(0,4));
@@ -969,16 +1005,16 @@ test('Redmine issue creation options and custom fields follow project and tracke
   assert.equal(ambiguous.ok,false);
   assert.match(ambiguous.stderr,/12: 分支名称.*14: 分支名称补充/);
   fields[3].name=originalName;
-  const taskOptions=await invoke('issue-create-options',{projectId:1,trackerId:3});
+  const taskOptions=await invoke('read',{resource:'issue-fields',projectId:1,trackerId:3});
   assert.deepEqual(taskOptions.data.custom_fields,[fields[4]]); assert.equal(taskOptions.data.recommended_fixed_version_id,null);
-  assert.equal((await invoke('issue-create-options',{projectId:1,trackerId:999})).ok,false);
+  assert.equal((await invoke('read',{resource:'issue-fields',projectId:1,trackerId:999})).ok,false);
   const description='h2. 一、Bug 现象\n\n<pre>模拟日志 & 特殊字符</pre>\n';
   const descriptionFile=path.join(s.root,'bug.textile'), customFieldsFile=path.join(s.root,'fields.json');
   const customFields=[{id:11,value:'Normal'},{id:12,value:'master'},{id:14,value:['Oracle','MySQL']}];
   fs.writeFileSync(descriptionFile,description); fs.writeFileSync(customFieldsFile,JSON.stringify(customFields));
-  const input={projectId:1,trackerId:2,subject:'【模拟】缺陷',descriptionFile,customFieldsFile,fixedVersionId:103};
-  async function preview(value=input) { const result=await invoke('issue-create',value,['--dry-run']); assert.equal(result.ok,true); return result.data; }
-  async function confirm(plan,value=input) { return invoke('issue-create',value,['--confirm',plan.confirmation]); }
+  const input={resource:'issue',projectId:1,trackerId:2,subject:'【模拟】缺陷',descriptionFile,customFieldsFile,fixedVersionId:103};
+  async function preview(value=input) { const result=await invoke('create',value,['--dry-run']); assert.equal(result.ok,true); return result.data; }
+  async function confirm(plan,value=input) { return invoke('create',value,['--confirm',plan.confirmation]); }
   const plan=await preview();
   assert(plan.files.descriptionFile.sha256); assert(plan.files.customFieldsFile.sha256);
   fs.writeFileSync(descriptionFile,'changed');
@@ -1070,35 +1106,35 @@ test('Redmine update and reply send only approved changes and verify the 204 wri
   }
   async function preview(action,input) {const result=await invoke(action,input,['--dry-run']);assert.equal(result.ok,true);assert.equal(result.data.effect,'remote-write');return result.data;}
   async function confirm(action,input,plan) {return invoke(action,input,['--confirm',plan.confirmation]);}
-  const update={issueId:17,subject:'修改之后',statusId:4,assignedToId:9};
-  const plan=await preview('issue-update',update);
-  assert.equal((await invoke('issue-update',update)).error.code,'CONFIRMATION');
-  assert.equal((await confirm('issue-update',{...update,statusId:5},plan)).error.code,'CONFIRMATION');
-  assert.equal((await confirm('issue-update',{issueId:17},await preview('issue-update',{issueId:17}))).ok,false);
+  const update={resource:'issue',issueId:17,subject:'修改之后',statusId:4,assignedToId:9};
+  const plan=await preview('update',update);
+  assert.equal((await invoke('update',update)).error.code,'CONFIRMATION');
+  assert.equal((await confirm('update',{...update,statusId:5},plan)).error.code,'CONFIRMATION');
+  assert.equal((await confirm('update',{resource:'issue',issueId:17},await preview('update',{resource:'issue',issueId:17}))).ok,false);
   assert.equal(writes.length,0);
-  const updated=await confirm('issue-update',update,plan);
+  const updated=await confirm('update',update,plan);
   assert.equal(updated.ok,true);assert.equal(updated.data.issue.status.id,4);assert.equal(updated.data.issue_url,`${baseUrl}issues/17`);
   assert.deepEqual(writes,[{subject:update.subject,status_id:'4',assigned_to_id:'9'}]);
   const notesFile=path.join(s.root,'reply.txt'), notes='h3. 修改说明\n\n* 已修复。\n';
   fs.writeFileSync(notesFile,notes);
-  const reply={issueId:17,notesFile};const replyPlan=await preview('issue-reply',reply);
-  fs.writeFileSync(notesFile,'changed');assert.equal((await confirm('issue-reply',reply,replyPlan)).error.code,'CONFIRMATION');
+  const reply={resource:'reply',issueId:17,notesFile};const replyPlan=await preview('create',reply);
+  fs.writeFileSync(notesFile,'changed');assert.equal((await confirm('create',reply,replyPlan)).error.code,'CONFIRMATION');
   fs.writeFileSync(notesFile,notes);
-  assert.equal((await invoke('issue-reply',{...reply,statusId:7},['--dry-run'])).error.code,'INVALID');
-  for(const invalid of [{issueId:17},{issueId:17,notes:'  '},{...reply,notes:'both'}]) assert.equal((await confirm('issue-reply',invalid,await preview('issue-reply',invalid))).ok,false);
+  assert.equal((await invoke('create',{...reply,statusId:7},['--dry-run'])).error.code,'INVALID');
+  for(const invalid of [{resource:'reply',issueId:17},{resource:'reply',issueId:17,notes:'  '},{...reply,notes:'both'}]) assert.equal((await confirm('create',invalid,await preview('create',invalid))).ok,false);
   assert.equal(writes.length,1);
-  const replied=await confirm('issue-reply',reply,replyPlan);
+  const replied=await confirm('create',reply,replyPlan);
   assert.equal(replied.ok,true);assert.equal(replied.data.journal_id,2);assert.deepEqual(writes[1],{notes});assert.equal(replied.data.issue.status.id,4);
   const customFieldsFile=path.join(s.root,'fields.json');fs.writeFileSync(customFieldsFile,JSON.stringify([{id:11,value:'new'}]));
-  const combined={issueId:17,customFieldsFile,statusId:6,notes:'交接'};
-  const combinedResult=await confirm('issue-update',combined,await preview('issue-update',combined));
+  const combined={resource:'issue',issueId:17,customFieldsFile,statusId:6,notes:'交接'};
+  const combinedResult=await confirm('update',combined,await preview('update',combined));
   assert.equal(combinedResult.ok,true);assert.equal(combinedResult.data.journal_id,3);assert.deepEqual(writes[2],{status_id:'6',notes:'交接',custom_fields:[{id:11,value:'new'}]});assert.equal(issue.custom_fields[1].value,'preserved');
   ignore=true;
-  const ignored=await confirm('issue-reply',reply,replyPlan);
+  const ignored=await confirm('create',reply,replyPlan);
   assert.equal(ignored.ok,false);assert.equal(ignored.outcome,'unknown');assert.equal(writes.length,4);
-  const ignoredUpdate=await confirm('issue-update',update,plan);
+  const ignoredUpdate=await confirm('update',update,plan);
   assert.equal(ignoredUpdate.ok,false);assert.equal(writes.length,5);
   reject=true;
-  const rejected=await confirm('issue-reply',reply,replyPlan);
+  const rejected=await confirm('create',reply,replyPlan);
   assert.equal(rejected.ok,false);assert(!JSON.stringify(rejected).includes('private server error'));assert.equal(writes.length,6);
 });

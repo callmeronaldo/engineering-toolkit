@@ -115,7 +115,8 @@ test('Redmine merge removes old built-in registrations without trusting new writ
   assert.equal(s.call(['enable','redmine','--trust',digest]).status,0);
   for (const [previous, current] of [['issue-reply','draft-reply'], ['test-plan','create-plan'], ['issue-analysis','analyze-issue']]) {
     assert.equal(s.call(['resource','redmine',`references/${current}.md`,'--json']).status,0);
-    assert.equal(s.call(['skill','redmine',previous,'--json']).body.data.entry, current);
+    assert.equal(s.call(['skill','redmine',previous,'--json']).body.error.code,'RESOURCE');
+    assert.equal(s.call(['skill','redmine',current,'--json']).body.data.entry, current);
   }
 });
 

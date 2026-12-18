@@ -32,7 +32,7 @@ metadata:
 
 1. **直达所需模块。** 用本 Skill 目录向上三级的 `toolkit` 绝对路径，不依赖 PATH 同名命令。CLI 可优先用 `--state`；否则 CLI 和 Pi 按 `TOOLKIT_STATE`、`.local/pi-adapter.json`、包内 `.local/toolkit-state.json` 的顺序选择状态。未确定子任务但已知 ID 直接用 `toolkit skill <id>`；需要 `toolkitPath`、`stateFile` 才加 `--json`。查未知能力或排查状态才用 `list`；本轮始终使用同一状态。
 2. **按需读取资料。** 已读父模块时用 `toolkit resource <id> <resource-path>` 补缺失资料，已附正文不重读。未知路径才用 `toolkit resources <id>`。
-3. **执行已声明动作。** 同模块已知动作用 `toolkit info <id> <action> ...` 一次核对参数、退出码和依赖；查全部动作或审核模块时用 `toolkit info <id>`。按契约使用 `toolkit run <id> <action> --input <JSON文件> --cwd <工作目录>`；没有声明动作时由 Agent 按授权处理，不虚构动作。同一状态的 `run` 默认串行，不把一批查询直接并发发出。
+3. **执行已声明动作。** 同模块已知动作用 `toolkit info <id> <action> ...` 一次核对参数、退出码和依赖；查动作索引用 `toolkit info <id>`，审核或核对完整定义用 `toolkit info <id> --full`。按契约使用 `toolkit run <id> <action> --input <JSON文件> --cwd <工作目录>`；没有声明动作时由 Agent 按授权处理，不虚构动作。同一状态的 `run` 默认串行，不把一批查询直接并发发出。
 4. **分别校验命令与业务结果。** 先取得原命令的输出、退出码和错误，再解析结果；不默认依赖 `jq`，可用现有 Python 3 或 Node.js。解析失败优先复用已有输出，不为换解析器重发请求。结合 `ok`、`status`、覆盖/分页和目标回读判断结果；`complete` 不是业务成功或数据完整证明。
 
 5. **跨模块复用只读结果。** 本轮同一授权、状态、来源、身份、对象及时间范围下，已核实完整且仍有效的事实只查一次；例如工时核对复用刚读的工单主题。记录来源及缺口，条件改变时只补查受影响的部分。不得省略写前核实、快照复查、写后回读或以旧预览代替批准。

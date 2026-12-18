@@ -19,7 +19,8 @@
 ./toolkit skill mr --json
 ./toolkit resources code
 ./toolkit resource code references/cpp.md
-./toolkit info mr
+
+./toolkit info mr publish
 ```
 
 无需 npm install、npm link、Pi 安装或重载。`init` 明确选择并启用当前 11 个内置模块（包括写动作），拒绝覆盖已有状态；执行前须审核全部模块。已有状态时重复执行 init 报错是预期行为。若需要全新试用，可指定另一个项目内状态文件：
@@ -71,14 +72,15 @@ pi --no-skills --no-extensions \
 
 ### 指引与资料
 
-- `list [--skills] [--json]`：默认以英文文本列出全部内置/已登记外部工具的 ID、名称、状态和注册表诊断；`--skills` 只列出有 Skill 的模块，不改变状态。无法从状态直接判断的不可用原因单独显示。`--json` 返回 `id`、`title`、`registered`、`enabled`、`available`、`reason` 和诊断；使用 `--skills` 时每个模块额外返回声明的 `entries`。原列表中的描述、来源、路径、摘要、资源及动作等详情应通过 `info ID --json` 获取。
-- `info ID [--json]`：默认以英文文本展示工具描述、子入口、动作参数、副作用、依赖、资源、来源和当前摘要；`--json` 返回完整结构化详情。未登记或禁用时仍可查看元数据。
-- `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine read.issue` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码。
+- `list [--skills] [--json]`：默认以英文文本列出全部内置/已登记外部工具的 ID、名称、状态和注册表诊断；`--skills` 只列出有 Skill 的模块，不改变状态。无法从状态直接判断的不可用原因单独显示。`--json` 返回 `id`、`title`、`registered`、`enabled`、`available`、`reason` 和诊断；使用 `--skills` 时每个模块额外返回声明的 `entries`。原列表中的描述、来源、路径、摘要和动作索引通过 `info ID --json` 获取；资源列表用 `toolkit resources ID`，完整定义用 `info ID --full --json`。
+- `info ID [--json]`：默认以英文文本展示工具描述、子入口、动作索引（描述、效果、输出和可选资源名）、依赖、来源和当前摘要；`--json` 返回相同索引。未登记或禁用时仍可查看元数据。
+- `info ID --full [--json]`：返回当前完整 `definition`，供审计、调试和完整契约核对；与动作选择互斥。
+- `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine read.issue` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码；需要完整定义时用 `info ID --full`。
 - `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`。若已加载父模块，只补读 `toolkit resource git references/commit.md`；正文已附时不重复取。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
 - `resources ID`：列出显式声明的资源。
-- `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。内置模块改名前的 `references/<entry>/guide.md` 和 `references/<entry>/references/<file>.md` 仍可通过此命令读取。资源列表和 JSON 的 `path` 只返回新路径。
+- `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。资源列表和 JSON 的 `path` 只返回规范路径。
 
-`list`、`info`、`skill`、`resource` 默认输出文本，其他命令及 CLI 错误仍输出 JSON。机器调用 `list` 或 `info` 须显式加 `--json`；原先不带该选项的 JSON 消费者需要调整。英文文本界面不翻译外部工具提供的元数据或文件路径。二进制资源仅允许 `--json`，采用 base64。模块只接受 `list` 中的精确 `id`；不接受旧 ID、快捷别名或自动 `toolkit-` 前缀。内置 Skill 的目录名和 frontmatter `name` 均等于 ID，`info --json` 的 `data.skill` 是资源路径 `SKILL.md`，不是裸 ID。
+`list`、`info`、`skill`、`resource` 默认输出文本，其他命令及 CLI 错误仍输出 JSON。JSON 默认紧凑输出，可加 `--pretty` 缩进；错误 JSON 始终紧凑。机器调用 `list` 或 `info` 须显式加 `--json`；原先不带该选项的 JSON 消费者需要调整。英文文本界面不翻译外部工具提供的元数据或文件路径。二进制资源仅允许 `--json`，采用 base64。模块只接受 `list` 中的精确 `id`；不接受旧 ID、快捷别名或自动 `toolkit-` 前缀。内置 Skill 的目录名和 frontmatter `name` 均等于 ID，`info --json` 的 `data.skill` 是资源路径 `SKILL.md`，不是裸 ID。
 
 判断型模块由当前 Agent 按指引处理，不伪造可执行动作；CLI 不自动启动模型、子 Agent、构建、部署或测试。`code` 按需提供 C/C++ 编码、正式审查、代码理解及代码库知识资料；代码理解仅在用户明确要求时使用。通过 `toolkit skill code` 选择内部资料，例如 `references/cpp/style.md`、`references/cpp/shell-tools.md`、`references/cpp/static-check.md`。winlog、编译器、Shell 程序和个人 clang-tidy 插件/配置仍由调用环境提供。
 
@@ -87,7 +89,7 @@ pi --no-skills --no-extensions \
 先查看契约，把输入写到任务目录中的 JSON 文件：
 
 ```bash
-./toolkit info mr
+./toolkit info gitlab mr-collect
 # request.json: {"url":"https://gitlab.example.com/group/project/-/merge_requests/7"}
 ./toolkit run gitlab mr-collect --input request.json --cwd /path/to/workspace
 ```
@@ -104,20 +106,20 @@ GitLab/MR URL 输入要求规范 HTTPS 地址，不接受 URL 内嵌凭据、que
 
 分发使用 argv 数组，不经过 shell 拼接。运行目录由 `--cwd` 指定，默认是调用者当前目录；不会切到工具安装目录。
 
-`info` 明示 `output: text` 的旧 Redmine 动作继续返回原有文本，外层 JSON 的 `stdout` 是文本，不是已规范化的领域数据。不能依赖解析展示文本来补造稳定结构化 API。其他已有 JSON 脚本的数据放在 `data` 中。先保存并核对原命令结果再解析；不要求 `jq`，可使用 Python 3 或 Node.js 标准库。
+`info` 明示 `output: text` 的 Redmine 动作继续返回原有文本，外层 JSON 的 `stdout` 是文本，不是已规范化的领域数据。不能依赖解析展示文本来补造稳定结构化 API。其他已有 JSON 脚本的数据放在 `data` 中。先保存并核对原命令结果再解析；不要求 `jq`，可使用 Python 3 或 Node.js 标准库。
 
 ## Redmine 工作流与资源
 
 创建任务单用 `toolkit skill redmine create-task`，创建缺陷单用 `toolkit skill redmine create-bug`。两个工作流共用 `create` 和 `"resource":"issue"`，通过项目启用的 `trackerId` 区分类型。只要求草稿时不写入。编写测试方案用 `toolkit skill redmine create-plan`，分析工单用 `toolkit skill redmine analyze-issue`，起草回复用 `toolkit skill redmine draft-reply`。工作流按“动词 + 对象”命名，指引文件与入口同名。
 
-执行时只需 `read`、`create`、`update`、`delete`。`toolkit info redmine` 列出资源，`toolkit info redmine read.issue-replies` 展开指定资源的参数。输入 JSON 用 `resource` 选择资源，其他字段与所选资源的参数一一对应。
+执行时只需 `read`、`create`、`update`、`delete`。`toolkit resources redmine` 列出资源，`toolkit info redmine read.issue-replies` 展开指定资源的参数。输入 JSON 用 `resource` 选择资源，其他字段与所选资源的参数一一对应。
 
 ```bash
 # 查看最新一条非私密回复
 printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolkit run redmine read --input -
 ```
 
-旧的独立动作名仍可用于原有脚本，输入保持不变。例如 `issue-get` 等价于 `read` 加 `"resource":"issue"`。切换调用方式后须重新预览写入。下载文件属于本地创建，不属于只读操作。删除只支持单张工单，要求核对标题、更新时间及子工单，并明确批准永久删除。
+下载文件属于本地创建，不属于只读操作。删除只支持单张工单，要求核对标题、更新时间及子工单，并明确批准永久删除。
 
 ## 跨来源证据
 
@@ -149,7 +151,7 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 
 `redmine read` 的 `issue-fields` 查询指定项目与 tracker 的自定义字段、开放版本和推荐 Bug 版本。可选 `field` 接受字段名称或数字 ID 字符串，名称优先精确匹配，再匹配唯一子串。核对全部必填项时省略 `field`。只查目标项目版本用 `{"resource":"versions","projectId":123}`，返回各状态的版本，不访问全局自定义字段接口。省略 `projectId` 时仍汇总可见项目。
 
-`redmine create` 创建工单使用相同的预览与确认流程。输入至少包含 `"resource":"issue"`、`projectId` 和 `subject`。创建时可指定 `descriptionFile`、`customFieldsFile`（内容纳入确认摘要），自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`update` 的 `issue` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`create` 的 `reply` 仅追加回复。二者均回读核对，回复返回新增 `data.journal_id`。完整参数见 `toolkit info redmine`，使用方法见 `toolkit skill redmine`。`draft-reply` 只起草，不等同于发布回复。
+`redmine create` 创建工单使用相同的预览与确认流程。输入至少包含 `"resource":"issue"`、`projectId` 和 `subject`。创建时可指定 `descriptionFile`、`customFieldsFile`（内容纳入确认摘要），自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`update` 的 `issue` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`create` 的 `reply` 仅追加回复。二者均回读核对，回复返回新增 `data.journal_id`。完整参数见 `toolkit info redmine read`、`create`、`update`、`delete`（或 `toolkit info redmine --full`），使用方法见 `toolkit skill redmine`。`draft-reply` 只起草，不等同于发布回复。
 
 摘要绑定模块源码、动作、参数、工作目录、输入文件内容和全部当前进程环境；任一变化均需重新预览和确认。Pi 可能在命令环境中注入模型或思考强度等信息，预览和执行应尽量保持同一环境。`run` 返回顶层 `CONFIRMATION` 时动作尚未启动；核对请求及环境后重新预览，确认变化不影响目标和副作用且仍在原授权内时可复用批准，无法确认时停止并询问。错误中的新摘要不代表用户批准。环境值不整体输出，明确的 BASE_URL 目标会展示，凭据仅参与摘要，不回显。凭据沿用环境/既有 CLI 存储，不进入动作 JSON 或工具状态。
 
