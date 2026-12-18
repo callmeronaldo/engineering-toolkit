@@ -162,7 +162,6 @@ export function report(result) {
   // No raw work text on stdout, including on partial failure.
   const { scope, errors, limitations, ...summary } = result;
   console.log(JSON.stringify({ ...summary, error_count: errors.length, limitation_count: limitations.length }));
-  if (!result.complete) process.exitCode = 1;
 }
 export function finish(archive) { report(archive.close()); }
 export async function main(run) {

@@ -11,7 +11,7 @@
 - Pi：toolkit info personal-work pi-history-export。配置 instance、roots（明确授权会话根目录）、projectRoots（工作目录白名单，绝对路径）、includeText、includeToolText（默认 false）。递归解析 JSONL，保存 Session/Entry/parentId 及全部可解析分支，保留未知时间，不按修改时间筛选。工具参数与非文本内容不复制；工具结果文本须单独批准。
 - DingTalk：由本机独立采集器负责授权范围、读取、解析、脱敏及持久化；Toolkit 不提供钉钉采集动作，也不解析客户端或原始导出格式。本机采集器生成符合[统一活动归档契约](activity-archive.md)的标准 JSONL；使用通用 history-index 进行校验与合并。
 
-各来源可按项目或根目录分片，覆盖全部批准范围，时间不是筛选依据。采集动作只输出计数、状态和文件路径，具体范围、限制与失败详情保留在私有 manifest；JSONL 文件包含 Activity 与最终 manifest。中断时未写 manifest 的文件视为不完整，保留作排查，使用新输出路径重新执行对应分片。当前不自动续跑分页或增量同步，不覆盖历史快照。
+成功写出归档文件即返回成功；`complete: false` 及 manifest 的 errors/limitations 表示本次覆盖不完整，不因此重试同一输出路径。各来源可按项目或根目录分片，覆盖全部批准范围，时间不是筛选依据。采集动作只输出计数、状态和文件路径，具体范围、限制与失败详情保留在私有 manifest；JSONL 文件包含 Activity 与最终 manifest。中断时未写 manifest 的文件视为不完整，保留作排查，使用新输出路径重新执行对应分片。当前不自动续跑分页或增量同步，不覆盖历史快照。
 
 ## 2. 统一索引
 
