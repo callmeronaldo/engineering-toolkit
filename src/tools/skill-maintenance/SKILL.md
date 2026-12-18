@@ -34,7 +34,7 @@ metadata:
 
 1. 确认目标、触发场景、非目标和预期输出。
 2. 选择一种模板类型。
-3. 通过 CLI 生成草稿，不直接执行内部脚本。先查看 `toolkit info skill-maintenance`，创建 `new-skill.json`：
+3. 通过 CLI 生成草稿，不直接执行内部脚本。先查看 `toolkit info skill-maintenance new-skill validate-skills`，创建 `new-skill.json`：
 
 ```json
 {"name":"example-workflow","kind":"workflow","description":"在用户要求处理……时使用。","title":"engineering 示例工作流","root":"<明确的草稿输出目录>"}
