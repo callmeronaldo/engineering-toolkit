@@ -32,7 +32,6 @@ export function loadTool(directory) {
   check(object(definition.actions), 'INVALID', `${id}: actions must be an object`);
   check(definition.resources.length > 0 || Object.keys(definition.actions).length > 0, 'INVALID', `${id}: declare at least one resource or action`);
   const contracts = [];
-  const aliases = new Set(Object.keys(definition.actions));
   for (const [name, action] of Object.entries(definition.actions)) {
     check(idPattern.test(name), 'INVALID', `${id}: invalid action name`);
     check(object(action), 'INVALID', `${id}.${name}: invalid action`);
@@ -45,15 +44,11 @@ export function loadTool(directory) {
     contracts.push([name, base]);
     for (const [resource, variant] of Object.entries(variants)) {
       check(idPattern.test(resource), 'INVALID', `${id}.${name}: invalid resource`);
-      keys(variant, ['legacy', 'args', 'parameters', 'output', 'timeoutMs', 'effect', 'environment'], `${name}.${resource}`);
+      keys(variant, ['args', 'parameters', 'output', 'timeoutMs', 'effect', 'environment'], `${name}.${resource}`);
       check(variant.effect === undefined || (base.effect === 'remote-write' && variant.effect === 'local-write'),
         'INVALID', `${name}.${resource}: invalid effect override`);
       check(object(variant.parameters) && !Object.hasOwn(variant.parameters, 'resource') && Array.isArray(variant.args),
         'INVALID', `${name}.${resource}: expected args and parameters without reserved resource key`);
-      if (variant.legacy !== undefined) {
-        check(typeof variant.legacy === 'string' && idPattern.test(variant.legacy) && !aliases.has(variant.legacy), 'INVALID', 'Invalid or duplicate legacy action');
-        aliases.add(variant.legacy);
-      }
       contracts.push([`${name}.${resource}`, variantContract(action, variant)]);
     }
   }
@@ -201,8 +196,7 @@ export function requiredSources(view, tool) {
 }
 function variantContract(action, variant) {
   const { variants, ...base } = action;
-  const { legacy, ...contract } = variant;
-  return { ...base, ...contract };
+  return { ...base, ...variant };
 }
 
 // Resource selection happens before validation, file hashing and confirmation, never in a subprocess.
@@ -216,7 +210,7 @@ export function actionContract(definition, name, resource) {
   }
   for (const [verb, action] of Object.entries(actions)) {
     for (const [key, variant] of Object.entries(action.variants ?? {})) {
-      if (name === variant.legacy || name === `${verb}.${key}`) return variantContract(action, variant);
+      if (name === `${verb}.${key}`) return variantContract(action, variant);
     }
   }
   check(false, 'ACTION', `Unknown action ${definition.id}.${name}`);

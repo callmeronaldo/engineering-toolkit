@@ -33,7 +33,8 @@ description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡�
 | `delete` | `issue` | 删除单张工单，不用于关闭或批量处理 |
 
 ```bash
-toolkit info redmine                         # 工作流与各动作的资源清单
+toolkit resources redmine                    # 资源清单
+toolkit info redmine read                      # 动作索引与参数契约入口
 toolkit info redmine read.issue-replies       # 指定资源的字段、依赖及副作用
 # query.json: {"resource":"issue-replies","issueId":123,"limit":1}
 toolkit run redmine read --input query.json --cwd <工作目录>

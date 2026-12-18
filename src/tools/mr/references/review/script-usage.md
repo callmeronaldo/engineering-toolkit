@@ -1,6 +1,6 @@
 # MR 动作调用契约
 
-只读采集使用 `toolkit run gitlab <动作>`，评论预览及发布使用 `toolkit run mr <动作>`，不直接执行脚本。动作参数分别以 `toolkit info gitlab` 和 `toolkit info mr` 为准；以下示例的 `toolkit` 按入口指引替换为本套件绝对路径，并使用同一状态文件。
+只读采集使用 `toolkit run gitlab <动作>`，评论预览及发布使用 `toolkit run mr <动作>`，不直接执行脚本。动作参数分别以 `toolkit info gitlab mr-collect mr-snapshot mr-list` 和 `toolkit info mr preview record-approval publish compare-refs`（或 `--full`）为准；以下示例的 `toolkit` 按入口指引替换为本套件绝对路径，并使用同一状态文件。
 
 ## 1. 职责与边界
 

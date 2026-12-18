@@ -50,9 +50,9 @@ test('Redmine activity reports partial assignment scope and filters in the reque
   };
   const init = spawnSync(process.execPath, [toolkit, 'init', '--yes'], { cwd: root, env, encoding: 'utf8' });
   assert.equal(init.status, 0, init.stdout + init.stderr);
-  async function query(input, action = 'activity-list') {
-    const file = path.join(root, 'input.json'); fs.writeFileSync(file, JSON.stringify(input));
-    const child = spawn(process.execPath, [toolkit, 'run', 'redmine', action, '--input', file], { cwd: root, env });
+  async function query(input, resource = 'activity-log') {
+    const file = path.join(root, 'input.json'); fs.writeFileSync(file, JSON.stringify({ resource, ...input }));
+    const child = spawn(process.execPath, [toolkit, 'run', 'redmine', 'read', '--input', file], { cwd: root, env });
     let stdout = '', stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
     child.stderr.on('data', chunk => { stderr += chunk; });
@@ -99,7 +99,7 @@ test('Redmine activity reports partial assignment scope and filters in the reque
     { user: { id: 7 }, created_on: '2026-03-09T03:59:59Z', notes: 'last-second' },
     { user: { id: 7 }, created_on: '2026-03-09T04:00:00Z', notes: 'next-day' },
   ];
-  const period = input => query(input, 'activity-period');
+  const period = input => query(input, 'activity-summary');
   const before = requests.length;
   assert.notEqual((await period(input)).status, 0);
   assert.equal(requests.length, before);
@@ -169,7 +169,7 @@ test('Redmine activity reports partial assignment scope and filters in the reque
     ];
     issuePage = offset => ({ offset, total_count: 2, issues: [{ id: offset ? 99 : 11 }] });
     const start = requests.length;
-    const { status, body: { data } } = await query(day, 'reply-period');
+    const { status, body: { data } } = await query(day, 'author-replies');
     assert.equal(status, 0);
     assert.equal(data.source, 'redmine.reply');
     assert.deepEqual(data.coverage, { scope: 'visible-updated-by-user', complete: true });
@@ -184,7 +184,7 @@ test('Redmine activity reports partial assignment scope and filters in the reque
       assert.equal(searchParams.get('status_id'), '*');
     }
     issues[1].journals = [issues[1].journals[1]];
-    const failed = await query(day, 'reply-period');
+    const failed = await query(day, 'author-replies');
     assert.equal(failed.body.data.coverage.complete, false);
     assert.match(failed.body.data.error, /updated_by/);
     assert(!JSON.stringify(failed.body.data).includes('other-user'));
