@@ -55,7 +55,7 @@ test('Skill generator uses an explicit isolated root and never overwrites or aut
   assert.match(before,/^name: fixture$/m);assert(before.includes('workflow'));
   assert.equal(JSON.parse(before.match(/^description: (.+)$/m)[1]),'A quoted task: "fixture"');
   const repeated=cli([...args,'--confirm',preview.output.data.confirmation]);assert.equal(repeated.output.ok,false);assert.equal(fs.readFileSync(file,'utf8'),before);
-  assert.equal(cli(['list','--json']).output.data.tools.length,10);
+  assert.equal(cli(['list','--json']).output.data.tools.length,11);
   const copy=path.join(root,'maintainer-copy');fs.cpSync(path.join(projectRoot,'src/tools/skill-maintenance'),copy,{recursive:true});
   const missing=spawnSync('bash',[path.join(copy,'scripts/new.sh'),'--name','no-root','--kind','workflow','--description','fixture'],{cwd:root,env,encoding:'utf8'});
   assert.notEqual(missing.status,0);assert.match(missing.stderr,/root/);
@@ -82,7 +82,7 @@ test('Skill validator discovers exact-ID names in flat and toolkit layouts witho
   assert.equal(run([path.join(flat,'plain'),'--strict']).status,0);
   assert.equal(run([flat,'--strict',nested]).status,2);
   const bundled=run([]);assert.equal(bundled.status,0,bundled.stdout+bundled.stderr);
-  assert.match(bundled.stdout,/Checked: 10 skill\(s\); errors: 0/);
+  assert.match(bundled.stdout,/Checked: 11 skill\(s\); errors: 0/);
   for(const id of ['code','mr','redmine'])assert(bundled.stdout.includes(`/${id}/SKILL.md`));
   const cliEnv={...env,TOOLKIT_STATE:path.join(root,'state.json')};
   const cli=args=>spawnSync(process.execPath,[path.join(projectRoot,'toolkit'),...args],{cwd:root,env:cliEnv,encoding:'utf8',maxBuffer:4*1024*1024});

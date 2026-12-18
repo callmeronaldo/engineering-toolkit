@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { projectRoot } from '../../cli/main.mjs';
 
 const parent = path.join(projectRoot, '.local', 'tests');
-const bundledSkills = 29;
+const bundledSkills = 30;
 fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
 
 async function fixture(t) {

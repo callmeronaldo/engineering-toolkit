@@ -8,6 +8,7 @@ import { registry, findTool, loadTool } from '../../core/registry.mjs';
 import { migrateBuiltinNames } from '../../core/state.mjs';
 
 const catalog = [
+  ['archive','archive','Archive'],
   ['cpp-check','code','Code'],
   ['dev-workflow','development','Development and Debugging'],
   ['git-commit-message','git','Git'],
@@ -42,7 +43,7 @@ function fixture(t) {
   return {root,stateFile,call,write,external};
 }
 
-test('10 modules have one exact CLI ID each; old names and automatic prefixes are rejected',t=>{
+test('11 modules have one exact CLI ID each; old names and automatic prefixes are rejected',t=>{
   const s=fixture(t);assert.equal(s.call(['init','--yes']).status,0);
   const state=JSON.parse(fs.readFileSync(s.stateFile));const view=registry(path.join(projectRoot,'src/tools'),state);
   assert.deepEqual(view.diagnostics,[]);
