@@ -57,6 +57,8 @@ archive-index → activity-archive；core 不 import 业务模块。
 | core/activity-archive | 身份、校验、写入、终态 | 网络、业务归类 |
 | core/archive-index | 验证输入、合并、结构统计 | 重新采集、语义推断 |
 
+当前代码的模块图、对象契约图与执行时序见 [Archive 实现架构](archive-architecture.md)。
+
 ## 3. 领域模型
 
 ```mermaid
@@ -292,7 +294,7 @@ scope.groups 按 [source, instance, project, type] 分组，records 为唯一版
 | 重复版本 | 去重计数 | 非错误 |
 | 新版本 | 保留 | 非错误 |
 | 外部归档结构、UTF-8 或校验错误 | 排除整份输入，继续其他输入 | partial |
-| 输入读取失败 | 记录该输入不可用，继续独立输入 | partial |
+| 输入读取失败或路径不可解析 | 记录该输入不可用，继续独立输入 | partial |
 | 输出或暂存写入失败 | 向上抛出，关闭资源 | fatal |
 | 未预期程序错误 | 向上抛出 | fatal |
 | 中断 | 保留文件，不补造终态 | 未完成 |
@@ -302,6 +304,8 @@ partial 指存在有效 Manifest 且 complete=false，不新增状态字段。
 - 0：完整结束，Manifest complete=true；
 - 2：已写出有效 Manifest，但 complete=false（partial）；
 - 非零且非 2（当前配置/致命失败为 1）：fatal，不视为已声明的 complete/partial 结果。
+该约定约束归档动作脚本的退出码。通过 Toolkit CLI 调用时，父进程在启动前
+拒绝配置或授权错误，按 CLI 校验错误退出 2 且不创建输出。
 动作契约（exitCodes）必须声明 0 与 2 的标签；Toolkit run 将 2 视为已声明的
 partial 结果，而不是 outcome:unknown。stdout 仅状态、计数和路径，
 不输出正文、凭据或私有错误详情。错误码表达业务原因，不为每个异常
@@ -358,7 +362,7 @@ src/
 | sources | 未知类型、重复 ID、非法路径、选定模块授权、无关模块不阻塞 |
 | collect | 顺序、外部文件只读、部分结果继续、致命错误终止 |
 | archive-index | 无效来源整体排除、合法部分保留、非法 UTF-8 拒绝、存储失败 fatal、跨文件去重、版本保留、分组总数 |
-| CLI | 退出码 0/2/1、确认绑定配置和依赖、禁用来源拒绝、旧动作兼容 |
+| CLI | 动作退出码 0/2/1；CLI 配置校验错误退出 2；确认绑定配置和依赖；禁用来源拒绝；旧动作兼容 |
 
 交付前执行 ./toolkit validate、node --test 'src/tests/**/*.test.mjs'、
 git diff --check、npm run check:release（可信工作树）。

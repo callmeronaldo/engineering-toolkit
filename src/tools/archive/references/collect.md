@@ -8,18 +8,19 @@ Archive 只执行确定性采集与归档，不调用 LLM。
 {
   "instance": "work",
   "sources": [
-    {"id":"tickets","type":"redmine","config":{"instance":"work","projectIds":[1],"userIds":[2]}},
-    {"id":"code","type":"gitlab","config":{"instance":"work","host":"gitlab.example.com","projectIds":[3],"userIds":[4],"authorEmails":["user@example.com"]}},
-    {"id":"sessions","type":"pi","config":{"instance":"work","roots":["/absolute/path/sessions"],"projectRoots":["/absolute/path/project"]}},
+    {"id":"tickets","type":"redmine","config":{"instance":"rm-work","projectIds":[1],"userIds":[2]}},
+    {"id":"code","type":"gitlab","config":{"instance":"gl-work","host":"gitlab.example.com","projectIds":[3],"userIds":[4],"authorEmails":["user@example.com"]}},
+    {"id":"sessions","type":"pi","config":{"instance":"pi-work","roots":["/absolute/path/sessions"],"projectRoots":["/absolute/path/project"]}},
     {"id":"chat","type":"file","path":"/absolute/path/chat.jsonl"}
   ]
 }
 ~~~
 
 id 在配置内唯一，只允许字母、数字、下划线和连字符，以字母或数字开头，
-保留 index；type 为 redmine、gitlab、pi 或 file。内置来源配置沿用已有动作，
-未知字段和错误类型直接拒绝；includeText 默认关闭，Pi 的 includeToolText
-默认关闭，文本访问须明确授权。
+保留 index；type 为 redmine、gitlab、pi 或 file。各来源的 config.instance
+是稳定来源实例别名，不同服务或身份空间不得共用同一别名。内置来源配置
+沿用已有动作，未知字段和错误类型直接拒绝；includeText 默认关闭，Pi 的
+includeToolText 默认关闭，文本访问须明确授权。
 file 接收已完成的 Activity Archive v1 源归档，不读取原始聊天缓存，不执行采集代码。
 配置及归档均放在获准的私有目录。Redmine 使用已配置的 REDMINE_BASE_URL，
 GitLab 使用指定 host 和已有 glab 认证。

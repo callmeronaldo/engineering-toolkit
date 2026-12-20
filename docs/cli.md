@@ -22,7 +22,7 @@
 ./toolkit info mr
 ```
 
-无需 npm install、npm link、Pi 安装或重载。`init` 明确选择并启用当前 10 个内置模块（包括写动作），拒绝覆盖已有状态；执行前须审核全部模块。已有状态时重复执行 init 报错是预期行为。若需要全新试用，可指定另一个项目内状态文件：
+无需 npm install、npm link、Pi 安装或重载。`init` 明确选择并启用当前 11 个内置模块（包括写动作），拒绝覆盖已有状态；执行前须审核全部模块。已有状态时重复执行 init 报错是预期行为。若需要全新试用，可指定另一个项目内状态文件：
 
 ```bash
 ./toolkit --state .local/review-state.json init --yes
