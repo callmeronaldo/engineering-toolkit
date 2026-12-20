@@ -70,7 +70,7 @@ try {
   assert.equal(fresh(['list']).initialized, false);
   fresh(['init', '--yes']);
   const bundled = fresh(['validate']).tools;
-  assert.equal(bundled.length, 10);
+  assert.equal(bundled.length, 11);
   assert(bundled.every(tool => tool.available));
   assert(fresh(['doctor', 'git', 'status']).ready);
   fresh(['init', '--yes'], 'STATE');

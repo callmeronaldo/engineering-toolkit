@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "archive",
+  "title": "Archive",
+  "description": "Collect and index authorized activity sources without model calls.",
+  "skill": "SKILL.md",
+  "entries": {},
+  "resources": [
+    "SKILL.md",
+    "references/collect.md",
+    "cli.mjs",
+    "sources.mjs",
+    "collect.mjs"
+  ],
+  "requires": [],
+  "manualOnly": false,
+  "actions": {
+    "collect": {
+      "description": "Collect selected sources into a new private archive directory and index their records.",
+      "program": "node",
+      "script": "cli.mjs",
+      "args": [],
+      "parameters": {
+        "config": {
+          "type": "string",
+          "required": true,
+          "flag": "--config",
+          "file": true
+        },
+        "output": {
+          "type": "string",
+          "required": true,
+          "flag": "--output"
+        }
+      },
+      "effect": "local-write",
+      "output": "json",
+      "commands": [],
+      "environment": [],
+      "timeoutMs": 3600000,
+      "exitCodes": {
+        "0": "complete",
+        "2": "partial"
+      }
+    }
+  }
+}

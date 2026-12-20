@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { projectRoot } from '../../cli/main.mjs';
 
 const parent = path.join(projectRoot, '.local', 'tests');
-const bundledSkills = 28;
+const bundledSkills = 30;
 fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
 
 async function fixture(t) {
@@ -92,6 +92,10 @@ test('native proxies load updated built-in instructions and block disabled modul
   assert(timesheet.text.includes('用户未指定时间时默认收集上周'));
   assert(timesheet.text.includes('登记前核对完整批次并复用本轮已有的明确批准，未批准时先展示并等待确认'));
   assert(timesheet.text.endsWith('\n</skill>'));
+  const history = await f.handlers.get('input')({ source: 'interactive', text: '/skill:toolkit-personal-work-history' }, f.ctx);
+  assert.equal(history.action, 'transform');
+  assert(history.text.includes('不得用近期时间窗口或 LLM 筛选历史'));
+  assert(history.text.includes('create.activity-archive'));
   const stateBefore = fs.readFileSync(f.state);
   fs.appendFileSync(path.join(f.root, 'src/tools/code/SKILL.md'), '\nUpdated fixture guidance.\n');
   const updated = await f.handlers.get('input')(input, f.ctx);

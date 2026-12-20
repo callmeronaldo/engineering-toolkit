@@ -1,6 +1,6 @@
 # engineering-toolkit
 
-可在不同项目中独立使用的工程 CLI：统一发现 10 个工程工具，按需获取 Skill 和资源，调用 44 个已声明动作，并注册新的本地工具。不依赖 Pi SDK，不启动内部模型。
+可在不同项目中独立使用的工程 CLI：统一发现 11 个工程工具，按需获取 Skill 和资源，调用已声明动作，并注册新的本地工具。不依赖 Pi SDK，不启动内部模型。
 
 **Pi 保留 `engineering-toolkit` 自动路由入口和手动 `/skill:` 代理；内置模块启用后使用当前源码，外部模块仍须审核信任。**
 
@@ -87,3 +87,7 @@ node --test 'src/tests/**/*.test.mjs'
 测试使用隔离状态与临时 Git 仓库、合成数据、假 GitLab 和 localhost Redmine，不操作真实远端。没有模型行为评估、真实发布/部署/工时登记或全局替换验证。
 
 此 CLI 统一的是访问与执行契约，不是 OS 沙箱，也不保证自动修复旧业务采集的完整性问题。详细限制见 [CLI 文档](docs/cli.md)。
+
+## 全历史个人研发活动采集
+
+使用 `toolkit skill archive` 获取统一采集指引，通过 `toolkit run archive collect` 执行。原 `personal-work history` 仍可用。Redmine 使用 `create` 的 `activity-archive` 资源；GitLab、Pi 使用各自的归档动作。DingTalk 由本机独立采集器按标准 Activity Archive v1 契约生成归档，仅通过通用索引校验合并，Toolkit 不负责其数据采集。采集不调用模型，不按近期筛选，输出保留覆盖限制和失败报告。

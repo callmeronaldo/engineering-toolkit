@@ -13,11 +13,12 @@
 | `development` | 开发排查、Linux/Windows 日志查询 |
 | `plan-review` | 方案评审 |
 | `redmine` | Redmine 管理、回复和测试方案 |
-| `personal-work` | 个人工时核对与工作总结 |
+| `personal-work` | 个人工时核对、工作总结与全历史活动归档 |
+| `archive` | 统一来源采集与结构索引 |
 | `api-test` | 接口测试 |
 | `skill-maintenance` | Skill 维护 |
 
-当前 10 个模块、44 个声明动作。`mr` 依赖 `gitlab`。`personal-work` 不全局依赖 `redmine`，访问 Redmine 时仍须该模块可用；这样排除 Redmine 的总结和 Pi 活动采集不会被不相关的依赖阻断。代码理解和 MR 描述虽然移入普通模块，仍只能在用户明确要求相应任务时选择；这一路由约束不是 CLI 的用户认证。只审查、只分析或只起草仍不授权修改和发布。
+当前 11 个模块、25 个顶层动作（展开资源变体后共 54 个操作）。`mr` 依赖 `gitlab`。`personal-work` 不全局依赖 `redmine`，访问 Redmine 时仍须该模块可用；这样排除 Redmine 的总结和 Pi 活动采集不会被不相关的依赖阻断。代码理解和 MR 描述虽然移入普通模块，仍只能在用户明确要求相应任务时选择；这一路由约束不是 CLI 的用户认证。只审查、只分析或只起草仍不授权修改和发布。
 
 ## 本次合并及调用变化
 
