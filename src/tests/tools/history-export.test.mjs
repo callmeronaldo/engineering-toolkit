@@ -250,3 +250,25 @@ test('Pi malformed fields are preserved as omitted values with partial coverage'
   assert(c.omissions.includes('occurred_at:invalid'));assert(c.omissions.includes('actor_id:invalid'));
   assert.equal(c.payload.text,'kept');
 });
+
+test('Redmine archive failure output and malformed API shapes remain partial', async t => {
+  const f=fixture(t);
+  const invalidConfig=await f.run(redmine,['activity-archive'],{instance:'x',projectIds:[1],userIds:[2],unknown:true},'redmine-invalid');
+  assert.equal(invalidConfig.status,1);
+  assert.equal(invalidConfig.summary.error,'invalid-config-or-archive-failure');
+  assert(!fs.existsSync(invalidConfig.output));
+  const server=http.createServer((req,res)=>{
+    const u=new URL(req.url,'http://localhost');
+    let body;
+    if(u.pathname==='/time_entries.json') body={offset:0,total_count:0,time_entries:[]};
+    else if(u.pathname==='/issues.json') body={offset:0,total_count:1,issues:[{id:42,project:{id:9}}]};
+    else if(u.pathname==='/issues/42.json') body={issue:{id:42,project:{id:9},journals:'invalid'}};
+    else {res.writeHead(404);res.end();return;}
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const malformed=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7]},'redmine-shape',
+    {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
+  assert.equal(malformed.status,2);assert.equal(malformed.summary.complete,false);
+  assert(malformed.rows.at(-1).errors.some(e=>e.code==='issue-detail-failed'));
+});

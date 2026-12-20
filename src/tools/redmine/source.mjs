@@ -1,5 +1,5 @@
 import client from './client.js';
-import { requireIds, requireIdentity, record, textField, booleanOption, SourceFailure } from '../../core/activity-archive.mjs';
+import { requireIds, requireIdentity, record, textField, timeField, idField, booleanOption, SourceFailure } from '../../core/activity-archive.mjs';
 import { keys } from '../../core/files.mjs';
 
 async function* pages(resource, query) {
@@ -8,12 +8,13 @@ async function* pages(resource, query) {
     let page;
     try { page = await client.request('GET', '/' + resource + '.json', { query: { ...query, limit: 100, offset } }); }
     catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
+    if (!page || typeof page !== 'object' || Array.isArray(page)) throw new SourceFailure('invalid pagination response');
     const rows = page[resource];
     total ??= page.total_count;
     if (!Array.isArray(rows) || !Number.isSafeInteger(total) || total < 0 || page.total_count !== total ||
         page.offset !== offset || rows.length > 100 || offset + rows.length > total || (!rows.length && offset < total)) throw new SourceFailure('inconsistent pagination');
     for (const row of rows) {
-      if (!Number.isSafeInteger(row.id) || seen.has(row.id)) throw new SourceFailure('duplicate or missing id');
+      if (!row || typeof row !== 'object' || Array.isArray(row) || !Number.isSafeInteger(row.id) || seen.has(row.id)) throw new SourceFailure('duplicate or missing id');
       seen.add(row.id); yield row;
     }
     offset += rows.length;
@@ -43,8 +44,10 @@ export function source(cfg) {
               if (row.project?.id !== projectId || row.user?.id !== userId) { archive.fail('time-entry-scope-mismatch', row.id); continue; }
               if (row.issue?.id) relevantByTime.add(row.issue.id);
               const omissions = [];
+              const occurred = timeField(row.spent_on, omissions);
+              if (occurred === undefined) archive.fail('invalid-activity-field', { entity: 'time-entry', id: row.id, field: 'occurred_at' });
               archive.add(record('redmine', instance, 'time-entry', row.id, { project_ref: projectId, actor_id: userId,
-                occurred_at: row.spent_on ?? null, refs: row.issue?.id ? ['redmine:issue:' + row.issue.id] : [],
+                occurred_at: occurred ?? null, refs: row.issue?.id ? ['redmine:issue:' + row.issue.id] : [],
                 payload: { hours: row.hours, activity: row.activity?.name ?? null, comments: textField(row.comments, includeText, omissions, 'comments') }, omissions }));
             }
           } catch (error) {
@@ -60,29 +63,44 @@ export function source(cfg) {
             let response;
             try { response = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } }); }
             catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
-            const { issue } = response;
-            if (issue?.id !== id || issue.project?.id !== projectId || !Array.isArray(issue.journals)) throw new SourceFailure('invalid issue');
-            const journals = issue.journals.filter(j => j.private_notes !== true && (users.has(j.user?.id) || (j.details ?? []).some(d => assigned(d, users))));
+            const issue = response?.issue;
+            if (!issue || typeof issue !== 'object' || Array.isArray(issue) || issue.id !== id || issue.project?.id !== projectId ||
+                !Array.isArray(issue.journals) || issue.journals.some(j => !j || typeof j !== 'object' || Array.isArray(j)) ||
+                (issue.relations !== undefined && (!Array.isArray(issue.relations) ||
+                  issue.relations.some(r => !r || typeof r !== 'object' || Array.isArray(r))))) throw new SourceFailure('invalid issue');
+            const detailsOf = j => Array.isArray(j.details) ? j.details : [];
+            const journals = issue.journals.filter(j => j.private_notes !== true && (users.has(j.user?.id) || detailsOf(j).some(d => assigned(d, users))));
             if (!users.has(issue.author?.id) && !users.has(issue.assigned_to?.id) && !journals.length && !relevantByTime.has(id)) return;
             const omissions = [];
+            const occurred = timeField(issue.created_on, omissions);
+            if (occurred === undefined) archive.fail('invalid-activity-field', { entity: 'issue', id, field: 'occurred_at' });
+            const actor = idField(issue.author?.id, omissions);
+            if (actor === undefined) archive.fail('invalid-activity-field', { entity: 'issue', id, field: 'actor_id' });
             const refs = (issue.relations ?? []).flatMap(r => [r.issue_id, r.issue_to_id]).filter(v => Number.isSafeInteger(v) && v !== id).map(v => 'redmine:issue:' + v);
-            archive.add(record('redmine', instance, 'issue', id, { project_ref: projectId, actor_id: issue.author?.id ?? null,
-              occurred_at: issue.created_on ?? null, refs, payload: { tracker: issue.tracker?.name, category: issue.category?.name,
+            archive.add(record('redmine', instance, 'issue', id, { project_ref: projectId, actor_id: actor ?? null,
+              occurred_at: occurred ?? null, refs, payload: { tracker: issue.tracker?.name, category: issue.category?.name,
                 status: issue.status?.name, assignee_id: issue.assigned_to?.id ?? null, parent_id: issue.parent?.id ?? null,
                 subject: textField(issue.subject, includeText, omissions, 'subject'), description: textField(issue.description, includeText, omissions, 'description'),
                 updated_on: issue.updated_on ?? null }, omissions }));
             for (const journal of journals) {
               if (!Number.isSafeInteger(journal.id)) { archive.fail('journal-missing-id', id); continue; }
+              if (journal.details !== undefined && !Array.isArray(journal.details)) { archive.fail('invalid-journal', journal.id); continue; }
+              const rawDetails = journal.details ?? [];
+              if (rawDetails.some(d => !d || typeof d !== 'object' || Array.isArray(d))) { archive.fail('invalid-journal', journal.id); continue; }
               const own = users.has(journal.user?.id), omitted = [];
-              const details = (journal.details ?? []).filter(d => own || assigned(d, users)).map(d => ({
+              const details = rawDetails.filter(d => own || assigned(d, users)).map(d => ({
                 name: d.name, property: d.property,
                 ...(d.name === 'assigned_to_id' ? {
                   old_assignee_id: assigneeId(d.old_value), new_assignee_id: assigneeId(d.new_value),
                 } : {}),
                 old_value: textField(String(d.old_value ?? ''), includeText, omitted, 'old_value'),
                 new_value: textField(String(d.new_value ?? ''), includeText, omitted, 'new_value') }));
-              archive.add(record('redmine', instance, 'journal', journal.id, { project_ref: projectId, actor_id: journal.user?.id ?? null,
-                occurred_at: journal.created_on ?? null, refs: ['redmine:issue:' + id], payload: { issue_id: id, own,
+              const journalTime = timeField(journal.created_on, omitted);
+              if (journalTime === undefined) archive.fail('invalid-activity-field', { entity: 'journal', id: journal.id, field: 'occurred_at' });
+              const journalActor = idField(journal.user?.id, omitted);
+              if (journalActor === undefined) archive.fail('invalid-activity-field', { entity: 'journal', id: journal.id, field: 'actor_id' });
+              archive.add(record('redmine', instance, 'journal', journal.id, { project_ref: projectId, actor_id: journalActor ?? null,
+                occurred_at: journalTime ?? null, refs: ['redmine:issue:' + id], payload: { issue_id: id, own,
                   notes: textField(journal.notes, own && includeText, omitted, 'notes'), details }, omissions: omitted }));
             }
           } catch (error) {
