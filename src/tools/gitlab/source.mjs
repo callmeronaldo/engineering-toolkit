@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { requireIds, requireIdentity, requireStrings, record, textField, booleanOption, SourceFailure } from '../../core/activity-archive.mjs';
+import { requireIds, requireIdentity, requireStrings, record, textField, timeField, idField, booleanOption, SourceFailure } from '../../core/activity-archive.mjs';
 import { keys } from '../../core/files.mjs';
 
 function validHost(value) {
@@ -38,6 +38,7 @@ export function source(cfg) {
           if (!Array.isArray(rows)) throw new SourceFailure('expected array');
           if (!rows.length) break;
           for (const row of rows) {
+            if (!row || typeof row !== 'object' || Array.isArray(row)) throw new SourceFailure('invalid record');
             const id = row.id;
             if (id === undefined || id === null || seen.has(String(id))) throw new SourceFailure('missing or repeated id across pages');
             seen.add(String(id)); yield row;
@@ -47,7 +48,10 @@ export function source(cfg) {
       const own = x => users.has(x?.id);
       for (const projectId of projects) {
         const root = 'projects/' + projectId;
-        try { if (get(root).id !== projectId) throw new SourceFailure('project mismatch'); }
+        try {
+          const project = get(root);
+          if (!project || typeof project !== 'object' || Array.isArray(project) || project.id !== projectId) throw new SourceFailure('project mismatch');
+        }
         catch (error) {
           if (!(error instanceof SourceFailure)) throw error;
           archive.fail('project-unavailable', projectId); continue;
@@ -58,18 +62,25 @@ export function source(cfg) {
               const iid = item.iid;
               if (!Number.isSafeInteger(iid) || item.project_id !== undefined && item.project_id !== projectId) { archive.fail('invalid-item-scope', projectId); continue; }
               const key = projectId + ':' + iid;
-              let involved = own(item.author) || own(item.assignee) || (item.assignees ?? []).some(own) || (item.reviewers ?? []).some(own);
+              const assignees = Array.isArray(item.assignees) ? item.assignees : [];
+              const reviewers = Array.isArray(item.reviewers) ? item.reviewers : [];
+              let involved = own(item.author) || own(item.assignee) || assignees.some(own) || reviewers.some(own);
               const notes = [];
               try {
                 for (const discussion of pages(root + '/' + collection + '/' + iid + '/discussions')) {
-                  if (!Array.isArray(discussion.notes)) throw new SourceFailure('invalid discussion');
+                  if (!discussion || typeof discussion !== 'object' || Array.isArray(discussion) || !Array.isArray(discussion.notes)) throw new SourceFailure('invalid discussion');
                   for (const note of discussion.notes) {
+                    if (!note || typeof note !== 'object' || Array.isArray(note)) throw new SourceFailure('invalid note');
                     if (!own(note.author)) continue;
                     if (!Number.isSafeInteger(note.id)) { archive.fail('note-missing-id', key); continue; }
                     involved = true;
                     const omissions = [];
+                    const occurred = timeField(note.created_at, omissions);
+                    if (occurred === undefined) archive.fail('invalid-activity-field', { entity: type + '-note', id: note.id, field: 'occurred_at' });
+                    const actor = idField(note.author.id, omissions);
+                    if (actor === undefined) archive.fail('invalid-activity-field', { entity: type + '-note', id: note.id, field: 'actor_id' });
                     notes.push(record('gitlab', instance, type + '-note', projectId + ':' + note.id, {
-                      project_ref: projectId, actor_id: note.author.id, occurred_at: note.created_at ?? null,
+                      project_ref: projectId, actor_id: actor ?? null, occurred_at: occurred ?? null,
                       refs: ['gitlab:' + type + ':' + key], payload: { discussion_id: discussion.id, parent_iid: iid,
                         body: textField(note.body, includeText, omissions, 'body'), system: note.system ?? false, resolved: note.resolved ?? null }, omissions }));
                   }
@@ -80,11 +91,15 @@ export function source(cfg) {
               }
               if (!involved) continue;
               const omissions = [];
-              archive.add(record('gitlab', instance, type, key, { project_ref: projectId, actor_id: item.author?.id ?? null,
-                occurred_at: item.created_at ?? null, refs: [], payload: { iid, state: item.state, updated_at: item.updated_at,
+              const occurred = timeField(item.created_at, omissions);
+              if (occurred === undefined) archive.fail('invalid-activity-field', { entity: type, id: key, field: 'occurred_at' });
+              const actor = idField(item.author?.id, omissions);
+              if (actor === undefined) archive.fail('invalid-activity-field', { entity: type, id: key, field: 'actor_id' });
+              archive.add(record('gitlab', instance, type, key, { project_ref: projectId, actor_id: actor ?? null,
+                occurred_at: occurred ?? null, refs: [], payload: { iid, state: item.state, updated_at: item.updated_at,
                   merged_at: item.merged_at, merge_commit_sha: item.merge_commit_sha, squash_commit_sha: item.squash_commit_sha,
                   source_branch: item.source_branch, target_branch: item.target_branch,
-                  assignee_ids: (item.assignees ?? []).map(x => x.id), reviewer_ids: (item.reviewers ?? []).map(x => x.id),
+                  assignee_ids: assignees.map(x => x?.id), reviewer_ids: reviewers.map(x => x?.id),
                   title: textField(item.title, includeText, omissions, 'title'), description: textField(item.description, includeText, omissions, 'description') }, omissions }));
               for (const note of notes) archive.add(note);
             }
@@ -97,10 +112,13 @@ export function source(cfg) {
           for (const item of pages(root + '/repository/commits', 'all=true')) {
             if (!emails.has(String(item.author_email ?? '').toLowerCase())) continue;
             if (!/^[0-9a-f]{40,64}$/i.test(item.id)) { archive.fail('invalid-commit-id', projectId); continue; }
+            if (item.parent_ids !== undefined && !Array.isArray(item.parent_ids)) { archive.fail('invalid-commit', { projectId, id: item.id }); continue; }
             const omissions = [];
+            const occurred = timeField(item.authored_date, omissions);
+            if (occurred === undefined) archive.fail('invalid-activity-field', { entity: 'commit', id: item.id, field: 'occurred_at' });
             archive.add(record('gitlab', instance, 'commit', projectId + ':' + item.id, {
-              project_ref: projectId, actor_id: null, occurred_at: item.authored_date ?? null,
-              refs: (item.parent_ids ?? []).map(v => 'gitlab:commit:' + projectId + ':' + v), payload: {
+              project_ref: projectId, actor_id: null, occurred_at: occurred ?? null,
+              refs: (item.parent_ids ?? []).filter(v => typeof v === 'string' && v.trim()).map(v => 'gitlab:commit:' + projectId + ':' + v), payload: {
                 sha: item.id, attribution: 'author-email-match', authored_date: item.authored_date, committed_date: item.committed_date,
                 title: textField(item.title, includeText, omissions, 'title'), message: textField(item.message, includeText, omissions, 'message') }, omissions }));
           }

@@ -272,3 +272,13 @@ test('Redmine archive failure output and malformed API shapes remain partial', a
   assert.equal(malformed.status,2);assert.equal(malformed.summary.complete,false);
   assert(malformed.rows.at(-1).errors.some(e=>e.code==='issue-detail-failed'));
 });
+
+test('Malformed GitLab API shape remains partial instead of fatal', async t => {
+  const f=fixture(t);
+  const bin=path.join(f.dir,'glab');
+  fs.writeFileSync(bin,'#!/usr/bin/env node\nconsole.log("null");\n',{mode:0o700});
+  const malformed=await f.run(gitlab,[],{instance:'test',host:'example.test',projectIds:[9],userIds:[7],authorEmails:['self@example.test']},'gitlab-shape',
+    {PATH:f.dir+path.delimiter+process.env.PATH});
+  assert.equal(malformed.status,2);assert.equal(malformed.summary.complete,false);
+  assert(malformed.rows.at(-1).errors.some(e=>e.code==='project-unavailable'));
+});
