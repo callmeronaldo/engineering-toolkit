@@ -25,7 +25,7 @@ function fixture(t) {
     const result = await exec(process.execPath,[script,...args,'--config',config,'--output',output], {env:{...process.env,...env}}).catch(e=>e);
     const summary = JSON.parse(result.stdout);
     const rows = fs.existsSync(output) ? fs.readFileSync(output,'utf8').trim().split('\n').map(JSON.parse) : [];
-    return {summary,rows,output,status: result.code ?? 0};
+    return {summary,rows,output,status: result.code ?? 0,stderr: result.stderr};
   }
   return {dir,run,write};
 }
@@ -152,6 +152,24 @@ test('Redmine all states include historical assignment, own journals and all vis
   assert(!metadata.rows.some(r=>r.entity_id==='13'));
   assert(!JSON.stringify(metadata.rows).includes('private note'));
 });
+test('Redmine time entry referencing an issue moved to another project stays complete',async t=>{
+  const f=fixture(t);
+  const server=http.createServer((req,res)=>{
+    const u=new URL(req.url,'http://localhost');
+    let body;
+    if(u.pathname==='/time_entries.json') body={offset:0,total_count:1,time_entries:[{id:500,project:{id:9},user:{id:7},issue:{id:42},hours:1,spent_on:'2024-01-02'}]};
+    else if(u.pathname==='/issues.json') body={offset:0,total_count:0,issues:[]};
+    else if(u.pathname==='/issues/42.json') body={issue:{id:42,project:{id:99},author:{id:7},journals:[]}};
+    else {res.writeHead(404);res.end();return;}
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const result=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7]},'redmine-moved-issue',
+    {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
+  assert.equal(result.status,0);assert.equal(result.summary.complete,true);assert.equal(result.summary.records,1);
+  assert.equal(result.rows[0].entity_type,'time-entry');
+  assert(result.rows.at(-1).limitations.includes('time-entry-issues-outside-project-not-collected'));
+});
 test('Redmine issue detail request failure remains partial',async t=>{
   const f=fixture(t);
   const server=http.createServer((req,res)=>{
@@ -232,7 +250,8 @@ test('Pi malformed fields are preserved as omitted values with partial coverage'
     {type:'session',id:'session',cwd:project,timestamp:{bad:true}},
     {type:'message',id:'a',timestamp:'2020-01-01T00:00:00Z',message:{role:'user',content:[{type:'text',text:'valid'}]}},
     {type:'message',id:'b',timestamp:{bad:true},message:{role:'assistant',content:'kept'}},
-    {type:'message',id:'c',timestamp:'',message:{role:{bad:true},content:'kept'}}
+    {type:'message',id:'c',timestamp:'',message:{role:{bad:true},content:'kept'}},
+    null
   ];
   fs.writeFileSync(path.join(root,'sessions.jsonl'),rows.map(JSON.stringify).join('\n')+'\n');
   const result=await f.run(local,['pi'],{instance:'local',roots:[root],projectRoots:[project],includeText:true},'pi-bad-fields');
@@ -240,6 +259,7 @@ test('Pi malformed fields are preserved as omitted values with partial coverage'
   const manifest=result.rows.at(-1);
   assert(manifest.errors.some(e=>e.code==='invalid-session-header'));
   assert(manifest.errors.some(e=>e.code==='invalid-session-entry'));
+  assert(manifest.errors.some(e=>e.code==='invalid-session-entry'&&e.locator?.line===5&&typeof e.locator.file==='string'));
   const session=result.rows.find(r=>r.entity_id==='session');
   assert.equal(session.occurred_at,null);assert(session.omissions.includes('occurred_at:invalid'));
   const b=result.rows.find(r=>r.payload?.entry_id==='b');
@@ -256,6 +276,7 @@ test('Redmine archive failure output and malformed API shapes remain partial', a
   const invalidConfig=await f.run(redmine,['activity-archive'],{instance:'x',projectIds:[1],userIds:[2],unknown:true},'redmine-invalid');
   assert.equal(invalidConfig.status,1);
   assert.equal(invalidConfig.summary.error,'invalid-config-or-archive-failure');
+  assert.match(invalidConfig.stderr,/Unknown redmine config field/);
   assert(!fs.existsSync(invalidConfig.output));
   const server=http.createServer((req,res)=>{
     const u=new URL(req.url,'http://localhost');

@@ -34,7 +34,7 @@ export function source(cfg) {
   const instance = requireIdentity(cfg.instance), includeText = booleanOption(cfg.includeText, 'includeText');
   return {
     source: 'redmine', instance, scope: { projectIds: [...projects], userIds: [...users], includeText },
-    limitations: ['visible-authorized-projects-only', 'non-atomic-pagination', 'deleted-or-inaccessible-issues-and-journals-unrecoverable', 'attachments-not-downloaded', 'private-journals-excluded'],
+    limitations: ['visible-authorized-projects-only', 'non-atomic-pagination', 'deleted-or-inaccessible-issues-and-journals-unrecoverable', 'attachments-not-downloaded', 'private-journals-excluded', 'time-entry-issues-outside-project-not-collected'],
     async collect(archive) {
       for (const projectId of projects) {
         const relevantByTime = new Set();
@@ -56,7 +56,7 @@ export function source(cfg) {
           }
         }
         const seenIssues = new Set();
-        async function inspect(id) {
+        async function inspect(id, referenced = false) {
           if (seenIssues.has(id)) return;
           seenIssues.add(id);
           try {
@@ -64,6 +64,8 @@ export function source(cfg) {
             try { response = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } }); }
             catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
             const issue = response?.issue;
+            // A time entry can reference an issue moved to another project later; that issue is outside the authorized scope, not a failure.
+            if (referenced && issue?.id === id && issue.project?.id !== projectId) return;
             if (!issue || typeof issue !== 'object' || Array.isArray(issue) || issue.id !== id || issue.project?.id !== projectId ||
                 !Array.isArray(issue.journals) || issue.journals.some(j => !j || typeof j !== 'object' || Array.isArray(j)) ||
                 (issue.relations !== undefined && (!Array.isArray(issue.relations) ||
@@ -117,7 +119,7 @@ export function source(cfg) {
           if (!(error instanceof SourceFailure)) throw error;
           archive.fail('issue-pagination-failed', projectId);
         }
-        for (const id of relevantByTime) await inspect(id);
+        for (const id of relevantByTime) await inspect(id, true);
       }
     }
   };

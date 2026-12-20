@@ -65,7 +65,7 @@ export function source(cfg) {
             let entry;
             try { entry = JSON.parse(line); }
             catch { archive.fail('invalid-jsonl', { file: fileRef, line: lineNo }); continue; }
-            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { archive.fail('invalid-session-entry', lineNo); continue; }
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { archive.fail('invalid-session-entry', { file: fileRef, line: lineNo }); continue; }
             if (!header) {
               if (entry.type !== 'session' || typeof entry.id !== 'string' || !entry.id.trim() ||
                   typeof entry.cwd !== 'string' || !path.isAbsolute(entry.cwd)) {

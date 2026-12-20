@@ -239,11 +239,13 @@ export function report(result) {
   if (!result.complete) process.exitCode = 2;
 }
 export function finish(archive) { report(archive.close()); }
-export function reportFailure() {
+export function reportFailure(error) {
   console.log(JSON.stringify({ complete: false, error: 'invalid-config-or-archive-failure' }));
+  // The cause goes to stderr only; validation messages name fields and paths, never record content.
+  console.error(JSON.stringify({ error: 'invalid-config-or-archive-failure', reason: error?.message ?? String(error) }));
   process.exitCode = 1;
 }
 export async function main(run) {
   try { const { config, output } = readConfig(); await run(config, output); }
-  catch { reportFailure(); }
+  catch (error) { reportFailure(error); }
 }

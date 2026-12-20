@@ -213,7 +213,7 @@ DingTalk 详细字段、复合消息 ID、回复引用及会话范围遵循
 
 | 来源 | 授权配置 | 记录与范围 |
 | --- | --- | --- |
-| Redmine | instance、projectIds、userIds、includeText | 全状态工单、相关非私密 Journal、工时；历史经办保留结构化转派 ID |
+| Redmine | instance、projectIds、userIds、includeText | 全状态工单、相关非私密 Journal、工时；历史经办保留结构化转派 ID；工时引用但已迁出项目的工单不采集 |
 | GitLab | instance、host、projectIds、userIds、authorEmails、includeText | 可见 MR、Issue、Discussion 中相关记录及可见 refs 的提交；邮箱归属只是候选 |
 | Pi | instance、roots、projectRoots、includeText、includeToolText | 授权根下 JSONL，按工作目录白名单保留会话与条目，含可解析分支 |
 | file | path | 已标准化的归档；不访问原始服务或聊天缓存 |
@@ -308,7 +308,8 @@ partial 指存在有效 Manifest 且 complete=false，不新增状态字段。
 拒绝配置或授权错误，按 CLI 校验错误退出 2 且不创建输出。
 动作契约（exitCodes）必须声明 0 与 2 的标签；Toolkit run 将 2 视为已声明的
 partial 结果，而不是 outcome:unknown。stdout 仅状态、计数和路径，
-不输出正文、凭据或私有错误详情。错误码表达业务原因，不为每个异常
+不输出正文、凭据或私有错误详情；致命失败的原因消息写入 stderr。
+错误码表达业务原因，不为每个异常
 创建类型；只在能够恢复或补充业务上下文的边界捕获异常。
 
 ## 11. 授权与安全
