@@ -224,3 +224,29 @@ test('Archive inputs reject invalid UTF-8 and source configurations reject inval
   assert.throws(()=>gitlabSource({instance:'x',host:'example.test',projectIds:[1],userIds:[2],authorEmails:['A@b','a@b']}),/Duplicate authorEmails/);
   assert.throws(()=>piSource({instance:'x',roots:[root],projectRoots:[root],includeToolText:1}),/includeToolText/);
 });
+
+test('Pi malformed fields are preserved as omitted values with partial coverage', async t => {
+  const f=fixture(t), root=path.join(f.dir,'sessions'), project=path.join(f.dir,'project');
+  fs.mkdirSync(root,{recursive:true});fs.mkdirSync(project,{recursive:true});
+  const rows=[
+    {type:'session',id:'session',cwd:project,timestamp:{bad:true}},
+    {type:'message',id:'a',timestamp:'2020-01-01T00:00:00Z',message:{role:'user',content:[{type:'text',text:'valid'}]}},
+    {type:'message',id:'b',timestamp:{bad:true},message:{role:'assistant',content:'kept'}},
+    {type:'message',id:'c',timestamp:'',message:{role:{bad:true},content:'kept'}}
+  ];
+  fs.writeFileSync(path.join(root,'sessions.jsonl'),rows.map(JSON.stringify).join('\n')+'\n');
+  const result=await f.run(local,['pi'],{instance:'local',roots:[root],projectRoots:[project],includeText:true},'pi-bad-fields');
+  assert.equal(result.status,2);assert.equal(result.summary.complete,false);assert.equal(result.summary.records,4);
+  const manifest=result.rows.at(-1);
+  assert(manifest.errors.some(e=>e.code==='invalid-session-header'));
+  assert(manifest.errors.some(e=>e.code==='invalid-session-entry'));
+  const session=result.rows.find(r=>r.entity_id==='session');
+  assert.equal(session.occurred_at,null);assert(session.omissions.includes('occurred_at:invalid'));
+  const b=result.rows.find(r=>r.payload?.entry_id==='b');
+  assert.equal(b.occurred_at,null);assert(b.omissions.includes('occurred_at:invalid'));
+  assert.equal(b.payload.text,'kept');
+  const c=result.rows.find(r=>r.payload?.entry_id==='c');
+  assert.equal(c.occurred_at,null);assert.equal(c.actor_id,null);
+  assert(c.omissions.includes('occurred_at:invalid'));assert(c.omissions.includes('actor_id:invalid'));
+  assert.equal(c.payload.text,'kept');
+});

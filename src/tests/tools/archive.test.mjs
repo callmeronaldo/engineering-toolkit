@@ -33,6 +33,9 @@ test('archive plan validates source configuration and keeps declared order', asy
   await assert.rejects(plan({ instance: 'work', sources: [{ id: 'tickets', type: 'redmine', config: { instance: 'rm', projectIds: [1], userIds: [2], includeText: 'yes' } }] }, output), /includeText/);
   await assert.rejects(plan({ instance: 'work', sources: [{ id: 'unknown', type: 'unknown', config: {} }] }, output), /Unknown source type/);
   await assert.rejects(plan({ instance: 'work', sources: [{ id: 'sessions', type: 'pi', config: { instance: 'pi', roots: [root], projectRoots: [root] } }] }, output), /Output cannot be inside session root/);
+  const alias = root + '/../' + path.basename(root);
+  await assert.rejects(plan({ instance: 'work', sources: [{ id: 'sessions', type: 'pi', config: { instance: 'pi', roots: [root, alias], projectRoots: [root] } }] }, output), /Invalid roots/);
+  await assert.rejects(plan({ instance: 'work', sources: [{ id: 'sessions', type: 'pi', config: { instance: 'pi', roots: [root], projectRoots: [root, alias] } }] }, output), /Invalid projectRoots/);
 });
 
 test('archive index propagates storage failure and removes staging directory', async t => {
