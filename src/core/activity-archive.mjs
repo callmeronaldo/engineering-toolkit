@@ -103,6 +103,20 @@ const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 const stringList = value => Array.isArray(value) && value.every(nonempty);
 const scalar = value => value === null || nonempty(value) || Number.isSafeInteger(value);
 const count = value => Number.isSafeInteger(value) && value >= 0;
+const activityKeys = new Set(['schema_version','kind','source','source_instance_id','entity_type','entity_id',
+  'activity_id','revision','project_ref','actor_id','occurred_at','refs','payload','omissions']);
+export function timeField(value, omissions = [], field = 'occurred_at') {
+  if (value === null || value === undefined) return null;
+  if (nonempty(value) || Number.isFinite(value)) return value;
+  omissions.push(field + ':invalid');
+  return undefined;
+}
+export function idField(value, omissions = [], field = 'actor_id') {
+  if (value === null || value === undefined) return null;
+  if (nonempty(value) || Number.isSafeInteger(value)) return value;
+  omissions.push(field + ':invalid');
+  return undefined;
+}
 const validSource = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(value) && value !== 'index';
 const validManifestSource = value => value === 'index' || validSource(value);
 const nullableString = value => value === null || typeof value === 'string';
@@ -135,6 +149,7 @@ function validateDingTalk(row) {
 }
 export function validateActivity(row) {
   if (!object(row) || row.kind !== 'activity' || row.schema_version !== 1 ||
+      Object.keys(row).some(key => !activityKeys.has(key)) ||
       !validSource(row.source) || !nonempty(row.entity_type) || !nonempty(row.entity_id) ||
       !scalar(row.project_ref) || !scalar(row.actor_id) ||
       !(row.occurred_at === null || nonempty(row.occurred_at) || Number.isFinite(row.occurred_at)) ||
@@ -185,12 +200,17 @@ export function outputArchive(output, source, instance, scope, limits) {
   return {
     add(row) {
       validateActivity(row);
+      if (source !== 'index' && (row.source !== source || row.source_instance_id !== instance)) throw new Error('Activity source identity mismatch');
       const key = row.activity_id + ':' + row.revision;
       if (seen.has(key)) { duplicates++; return false; }
       emit(row); seen.add(key); count++;
       return true;
     },
-    fail(code, locator = null) { if (failure) throw failure; errors.push({ code, locator }); },
+    fail(code, locator = null) {
+      if (failure) throw failure;
+      if (!nonempty(code)) throw new Error('Invalid failure code');
+      errors.push({ code, locator });
+    },
     abort() { if (!closed) { closed = true; fs.closeSync(fd); } },
     close() {
       if (closed) throw new Error('Archive already closed');
@@ -219,7 +239,11 @@ export function report(result) {
   if (!result.complete) process.exitCode = 2;
 }
 export function finish(archive) { report(archive.close()); }
+export function reportFailure() {
+  console.log(JSON.stringify({ complete: false, error: 'invalid-config-or-archive-failure' }));
+  process.exitCode = 1;
+}
 export async function main(run) {
   try { const { config, output } = readConfig(); await run(config, output); }
-  catch { console.log(JSON.stringify({ complete: false, error: 'invalid-config-or-archive-failure' })); process.exitCode = 1; }
+  catch { reportFailure(); }
 }

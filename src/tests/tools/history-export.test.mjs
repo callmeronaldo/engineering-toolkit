@@ -85,6 +85,11 @@ test('External DingTalk archives preserve message identity, reply links, unknown
   assert.equal(combined.status,0);assert.equal(combined.summary.complete,true);
   assert.equal(combined.summary.records,4);
   assert.equal(combined.summary.exact_duplicates,1);
+  const indexManifest=combined.rows.at(-1);
+  assert.equal(indexManifest.scope.groups.reduce((total,group)=>total+group.records,0),indexManifest.records);
+  const reindex=await f.run(local,['index'],{instance:'local',archives:[combined.output]},'reindex');
+  assert.equal(reindex.status,2);assert.equal(reindex.summary.records,0);
+  assert.equal(reindex.rows.at(-1).errors[0].code,'source-archive-invalid');
   assert.equal(combined.rows.filter(r=>r.activity_id===a.activity_id).length,2);
   assert.notEqual(a.activity_id,c.activity_id);
   assert.equal(combined.rows.at(-1).scope.sources.length,2);
@@ -201,6 +206,11 @@ test('Archive inputs reject invalid UTF-8 and source configurations reject inval
   assert.equal(cr.status,0);assert.equal(cr.summary.complete,true);assert.equal(cr.summary.records,1);
   const invalid=await f.run(local,['index'],{instance:'work',archives:[file],extra:1},'invalid-config');
   assert.equal(invalid.status,1);assert.equal(invalid.summary.complete,false);assert(!fs.existsSync(invalid.output));
+  const relative=await f.run(local,['index'],{instance:'work',archives:['relative.jsonl']},'relative-input');
+  assert.equal(relative.status,1);assert(!fs.existsSync(relative.output));
+  const missing=await f.run(local,['index'],{instance:'work',archives:[path.join(f.dir,'missing.jsonl')]},'missing-input');
+  assert.equal(missing.status,2);assert.equal(missing.summary.records,0);
+  assert.equal(missing.rows.at(-1).errors[0].code,'source-archive-unavailable');
   const badPiRoot=path.join(root,'pi-bad'), badSessions=path.join(badPiRoot,'sessions');
   fs.mkdirSync(badSessions,{recursive:true});
   const header=JSON.stringify({type:'session',id:'s',cwd:badPiRoot,version:3});

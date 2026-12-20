@@ -41,9 +41,51 @@ test('archive validates index manifests, protects identity fields, and returns a
   assert.equal(row.schema_version, 1);
   assert.equal(row.kind, 'activity');
   validateActivity(row);
+  assert.throws(() => validateActivity({ ...row, extra: true }), /Invalid activity fields/);
   const archive = outputArchive(path.join(root, 'items.jsonl'), 'other', 'work', {}, []);
   assert.equal(archive.add(row), true);
   assert.equal(archive.add(row), false);
   assert.throws(() => archive.add({ ...row, source: 'invalid' }));
+  const other = record('different', 'work', 'item', '2', {
+    project_ref: null, actor_id: null, occurred_at: null, refs: [], omissions: [], payload: {}
+  });
+  assert.throws(() => archive.add(other), /source identity mismatch/);
+  assert.throws(() => archive.fail(''));
+  assert.doesNotThrow(() => archive.fail('valid-failure'));
   archive.abort();
+});
+
+test('archive keeps stable activity ids across revisions and rejects overwrite or storage failure', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'archive-write-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = { project_ref: null, actor_id: null, occurred_at: null, refs: [], omissions: [], payload: { value: 1 } };
+  const first = record('other', 'work', 'item', '1', base);
+  const revised = record('other', 'work', 'item', '1', { ...base, payload: { value: 2 } });
+  assert.equal(first.activity_id, revised.activity_id);
+  assert.notEqual(first.revision, revised.revision);
+
+  const emptyFile = path.join(root, 'empty.jsonl');
+  const empty = await collect({
+    source: 'other', instance: 'work', scope: {}, limitations: [],
+    async collect() {}
+  }, emptyFile);
+  assert.equal(empty.complete, true);
+  assert.equal(empty.records, 0);
+  const emptyLines = fs.readFileSync(emptyFile, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(emptyLines.length, 1);
+  assert.equal(emptyLines[0].kind, 'manifest');
+  assert.throws(() => outputArchive(emptyFile, 'other', 'work', {}, []), /EEXIST/);
+
+  const failedFile = path.join(root, 'failed.jsonl');
+  const originalWrite = fs.writeFileSync;
+  fs.writeFileSync = () => { throw new Error('disk full'); };
+  try {
+    await assert.rejects(collect({
+      source: 'other', instance: 'work', scope: {}, limitations: [],
+      async collect(sink) { sink.add(first); }
+    }, failedFile), /disk full/);
+  } finally {
+    fs.writeFileSync = originalWrite;
+  }
+  assert.equal(fs.readFileSync(failedFile, 'utf8'), '');
 });

@@ -14,7 +14,12 @@ export function filePath(value) {
 export async function index(cfg, output) {
   keys(cfg, ['instance', 'archives'], 'index config');
   const instance = requireIdentity(cfg.instance);
-  const inputs = [...requireStrings(cfg.archives, 'archives')].map(filePath);
+  const rawInputs = [...requireStrings(cfg.archives, 'archives')];
+  if (rawInputs.some(value => !path.isAbsolute(value))) throw new Error('absolute path required');
+  const inputs = rawInputs.map(value => {
+    try { return { value, file: filePath(value) }; }
+    catch { return { value, file: null }; }
+  });
   const sourceCoverage = [], groups = new Map(), totals = [];
   const scope = { archives: inputs.length, sources: sourceCoverage, groups: totals };
   const archive = outputArchive(output, 'index', instance, scope,
@@ -25,8 +30,11 @@ export async function index(cfg, output) {
     // Stage one archive at a time to keep memory bounded by IDs and scope, not message bodies.
     // A rejected source cannot contaminate the merged output.
     staging = fs.mkdtempSync(path.join(path.dirname(path.resolve(output)), '.history-index-'));
-    for (const file of inputs) {
-      const locator = digest(file), staged = path.join(staging, 'source.jsonl');
+    for (const input of inputs) {
+      const file = input.file;
+      const locator = digest(file ?? input.value);
+      if (!file) { archive.fail('source-archive-unavailable', locator); continue; }
+      const staged = path.join(staging, 'source.jsonl');
       let manifest, fd, count = 0, lineNo = 0, invalid = false;
       const identities = new Set(), conversations = new Set(), seen = new Set();
       const sourceHash = createHash('sha256');
@@ -74,8 +82,10 @@ export async function index(cfg, output) {
           await iterator.return?.();
         }
         if (invalid) continue;
-        try { validateManifest(manifest, { records: count, identities, conversations }); }
-        catch { archive.fail('source-archive-invalid', { input_ref: locator, line: lineNo }); invalid = true; }
+        try {
+          if (manifest?.source === 'index') throw new Error('Index archive cannot be a source input');
+          validateManifest(manifest, { records: count, identities, conversations });
+        } catch { archive.fail('source-archive-invalid', { input_ref: locator, line: lineNo }); invalid = true; }
         if (invalid) continue;
         const current = fd; fd = undefined;
         fs.closeSync(current);
