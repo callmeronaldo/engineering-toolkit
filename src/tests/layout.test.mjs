@@ -73,7 +73,7 @@ test('flattened built-ins remain available but invalidate old action previews', 
   ]) {
     const resource = call('resource', id, current);
     assert.equal(resource.status, 0);
-    assert.deepEqual(call('resource', id, previous).body.data, resource.body.data);
+    assert.equal(call('resource', id, previous).body.error.code, 'RESOURCE');
   }
   assert.equal(call('resource', 'git', 'references/unknown/guide.md').body.error.code, 'RESOURCE');
   assert.equal(call('resource', 'code', 'references/cpp/references/../style.md').body.error.code, 'PATH');

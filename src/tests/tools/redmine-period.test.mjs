@@ -35,9 +35,9 @@ test('period queries verify inclusive dates, actual page sizes and coverage befo
     REDMINE_BASE_URL: `http://127.0.0.1:${server.address().port}` };
   const call = (...args) => exec(process.execPath, [path.join(projectRoot, 'toolkit'), ...args], { cwd, env });
   await call('init', '--yes');
-  async function query(input, action = 'time-entry-period') {
-    fs.writeFileSync(path.join(cwd, 'input.json'), JSON.stringify(input));
-    const result = await call('run', 'redmine', action, '--input', 'input.json').catch(error => error);
+  async function query(input, resource = 'time-report') {
+    fs.writeFileSync(path.join(cwd, 'input.json'), JSON.stringify({ resource, ...input }));
+    const result = await call('run', 'redmine', 'read', '--input', 'input.json').catch(error => error);
     const body = JSON.parse(result.stdout);
     assert.equal(body.ok, !result.code);
     return body;
@@ -66,7 +66,7 @@ test('period queries verify inclusive dates, actual page sizes and coverage befo
     assert.deepEqual(failed.data.errors, [failed.data.error]);
     assert.deepEqual(failed.data.records.map(r => r.id), [11]);
   }
-  const text = await query({ ...period, limit: 1, offset: 0 }, 'time-entry-list');
+  const text = await query({ ...period, limit: 1, offset: 0 }, 'time-entries');
   assert.match(text.stdout, /Time Entry 11/);
   assert.equal(requests.at(-1).to, period.endDate);
 });

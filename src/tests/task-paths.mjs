@@ -76,7 +76,7 @@ esac\n`, { mode: 0o700 });
     calls = bytes = 0;
   }
   async function contract(id, ...actions) {
-    const text = await measure('info', id, ...(baseline ? [] : actions));
+    const text = await measure('info', id, ...actions);
     for (const action of actions) assert(text.includes(`${action}:`), action);
   }
   async function run(id, name, input = {}) {
@@ -97,8 +97,8 @@ esac\n`, { mode: 0o700 });
   report('commit-message');
 
   await measure('skill', 'redmine');
-  await contract('redmine', 'issue-get');
-  const detail = await run('redmine', 'issue-get', { issueId: 17 });
+  await contract('redmine', 'read.issue');
+  const detail = await run('redmine', 'read', { resource: 'issue', issueId: 17 });
   assert.match(detail, /Export timeout[\s\S]*status: Open/);
   report('issue');
 
@@ -121,14 +121,14 @@ esac\n`, { mode: 0o700 });
 
   await measure('skill', 'personal-work', 'timesheet');
   if (!linked) await measure('skill', 'redmine');
-  const activity = baseline ? 'activity-list' : 'activity-period';
-  await contract('redmine', 'user-my-id', 'time-entry-period', activity, ...(linked ? [] : ['issue-get']));
-  assert.match(await run('redmine', 'user-my-id'), /id: 7/);
+  const activity = baseline ? 'activity-log' : 'activity-summary';
+  await contract('redmine', 'read.current-user', 'read.time-report', `read.${activity}`, ...(linked ? [] : ['read.issue']));
+  assert.match(await run('redmine', 'read', { resource: 'current-user' }), /id: 7/);
   const period = { userId: 7, startDate: '2026-02-02', endDate: '2026-02-08' };
-  const hours = await run('redmine', 'time-entry-period', period);
+  const hours = await run('redmine', 'read', { resource: 'time-report', ...period });
   assert(hours.complete);
   assert.equal(hours.records.reduce((sum, row) => sum + row.hours, 0), 2.5);
-  const events = await run('redmine', activity, { ...period, timezone: 'UTC' });
+  const events = await run('redmine', 'read', { resource: activity, ...period, timezone: 'UTC' });
   if (baseline) assert.match(events, /Reproduced timeout/);
   else {
     assert(events.coverage.complete);
@@ -139,7 +139,7 @@ esac\n`, { mode: 0o700 });
     assert.deepEqual(events.records.map(event => event.issueId), [17]);
     assert.match(detail, /Export timeout/);
     assert.equal(calls, 5);
-  } else assert.match(await run('redmine', 'issue-get', { issueId: 17 }), /Export timeout/);
+  } else assert.match(await run('redmine', 'read', { resource: 'issue', issueId: 17 }), /Export timeout/);
   assert(requests.every(method => method === 'GET'));
   report(linked ? 'timesheet-after-issue' : 'timesheet');
 } finally {

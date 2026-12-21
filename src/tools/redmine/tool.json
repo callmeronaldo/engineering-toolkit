@@ -45,7 +45,6 @@
       "effect": "read",
       "variants": {
         "issue": {
-          "legacy": "issue-get",
           "args": ["issue-get", "--no-cache"],
           "parameters": {
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
@@ -70,7 +69,6 @@
           "parameters": {"issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1}}
         },
         "issues": {
-          "legacy": "issue-list",
           "args": ["issue-list", "--no-cache"],
           "parameters": {
             "limit": {"type": "integer", "required": false, "flag": "--limit", "min": 1, "max": 100},
@@ -84,7 +82,6 @@
           "output": "text"
         },
         "issue-search": {
-          "legacy": "issue-search",
           "args": ["issue-search", "--no-cache"],
           "parameters": {
             "limit": {"type": "integer", "required": false, "flag": "--limit", "min": 1, "max": 100},
@@ -98,7 +95,6 @@
           "output": "text"
         },
         "issue-fields": {
-          "legacy": "issue-create-options",
           "args": ["issue-create-options", "--no-cache"],
           "parameters": {
             "projectId": {"type": "integer", "required": true, "flag": "--project-id", "min": 1},
@@ -108,16 +104,14 @@
           "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
-        "issue-statuses": {"legacy": "issue-status-list", "args": ["issue-status-list", "--no-cache"], "parameters": {}, "output": "text"},
+        "issue-statuses": {"args": ["issue-status-list", "--no-cache"], "parameters": {}, "output": "text"},
         "issue-status-search": {
-          "legacy": "issue-status-search",
           "args": ["issue-status-search", "--no-cache"],
           "parameters": {"q": {"type": "string", "required": true, "flag": "--q"}},
           "output": "text"
         },
-        "trackers": {"legacy": "tracker-list", "args": ["tracker-list", "--no-cache"], "parameters": {}, "output": "text"},
+        "trackers": {"args": ["tracker-list", "--no-cache"], "parameters": {}, "output": "text"},
         "author-replies": {
-          "legacy": "reply-period",
           "args": ["reply-period", "--no-cache"],
           "parameters": {
             "userId": {"type": "integer", "required": true, "flag": "--user-id", "min": 1},
@@ -128,7 +122,6 @@
           "timeoutMs": 120000
         },
         "activity-summary": {
-          "legacy": "activity-period",
           "args": ["activity-period", "--no-cache"],
           "parameters": {
             "userId": {"type": "integer", "required": true, "flag": "--user-id", "min": 1},
@@ -139,7 +132,6 @@
           "timeoutMs": 120000
         },
         "activity-log": {
-          "legacy": "activity-list",
           "args": ["activity-list", "--no-cache"],
           "parameters": {
             "userId": {"type": "integer", "required": true, "flag": "--user-id", "min": 1},
@@ -150,13 +142,11 @@
           "output": "text"
         },
         "project": {
-          "legacy": "project-get",
           "args": ["project-get", "--no-cache"],
           "parameters": {"projectId": {"type": "integer", "required": true, "flag": "--project-id", "min": 1}},
           "output": "text"
         },
         "projects": {
-          "legacy": "project-list",
           "args": ["project-list", "--no-cache"],
           "parameters": {
             "limit": {"type": "integer", "required": false, "flag": "--limit", "min": 1, "max": 100},
@@ -165,18 +155,15 @@
           "output": "text"
         },
         "versions": {
-          "legacy": "version-list",
           "args": ["version-list", "--no-cache"],
           "parameters": {"projectId": {"type": "integer", "required": false, "flag": "--project-id", "min": 1}}
         },
         "version-search": {
-          "legacy": "version-search",
           "args": ["version-search", "--no-cache"],
           "parameters": {"q": {"type": "string", "required": true, "flag": "--q"}},
           "output": "text"
         },
         "wiki-page": {
-          "legacy": "wiki-get",
           "args": ["wiki-get", "--no-cache"],
           "parameters": {
             "projectIdentifier": {"type": "string", "required": true, "flag": "--project-identifier"},
@@ -185,13 +172,11 @@
           "output": "text"
         },
         "wiki-pages": {
-          "legacy": "wiki-list",
           "args": ["wiki-list", "--no-cache"],
           "parameters": {"projectIdentifier": {"type": "string", "required": true, "flag": "--project-identifier"}},
           "output": "text"
         },
         "wiki-search": {
-          "legacy": "wiki-search",
           "args": ["wiki-search", "--no-cache"],
           "parameters": {
             "limit": {"type": "integer", "required": false, "flag": "--limit", "min": 1, "max": 100},
@@ -205,7 +190,6 @@
           "output": "text"
         },
         "time-entries": {
-          "legacy": "time-entry-list",
           "args": ["time-entry-list", "--no-cache"],
           "parameters": {
             "startDate": {"type": "string", "required": false, "flag": "--start-date"},
@@ -219,7 +203,6 @@
           "output": "text"
         },
         "time-report": {
-          "legacy": "time-entry-period",
           "args": ["time-entry-period", "--no-cache"],
           "parameters": {
             "userId": {"type": "integer", "required": true, "flag": "--user-id", "min": 1},
@@ -229,19 +212,16 @@
           "timeoutMs": 120000
         },
         "time-activities": {
-          "legacy": "time-entry-activity-list",
           "args": ["time-entry-activity-list", "--no-cache"],
           "parameters": {},
           "output": "text"
         },
         "user": {
-          "legacy": "user-get",
           "args": ["user-get", "--no-cache"],
           "parameters": {"userId": {"type": "integer", "required": true, "flag": "--user-id", "min": 1}},
           "output": "text"
         },
         "user-search": {
-          "legacy": "user-search",
           "args": ["user-search", "--no-cache"],
           "parameters": {
             "limit": {"type": "integer", "required": false, "flag": "--limit", "min": 1, "max": 100},
@@ -251,7 +231,7 @@
           },
           "output": "text"
         },
-        "current-user": {"legacy": "user-my-id", "args": ["user-my-id", "--no-cache"], "parameters": {}, "output": "text"}
+        "current-user": {"args": ["user-my-id", "--no-cache"], "parameters": {}, "output": "text"}
       }
     },
     "create": {
@@ -268,7 +248,6 @@
       "effect": "remote-write",
       "variants": {
         "issue": {
-          "legacy": "issue-create",
           "args": ["issue-create", "--no-cache"],
           "parameters": {
             "projectId": {"type": "integer", "required": true, "flag": "--project-id", "min": 1},
@@ -287,7 +266,6 @@
           "timeoutMs": 120000
         },
         "reply": {
-          "legacy": "issue-reply",
           "args": ["issue-reply", "--no-cache"],
           "parameters": {
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
@@ -298,7 +276,6 @@
           "timeoutMs": 120000
         },
         "time-entry": {
-          "legacy": "time-entry-create",
           "args": ["time-entry-create", "--no-cache"],
           "parameters": {
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
@@ -309,7 +286,6 @@
           }
         },
         "attachment-file": {
-          "legacy": "attachment-download",
           "args": ["attachment-download", "--no-cache"],
           "parameters": {
             "attachmentId": {"type": "integer", "required": true, "flag": "--attachment-id", "min": 1},
@@ -318,7 +294,6 @@
           "effect": "local-write"
         },
         "issue-image-files": {
-          "legacy": "issue-images",
           "args": ["issue-images", "--no-cache"],
           "parameters": {
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
@@ -353,7 +328,6 @@
       "effect": "remote-write",
       "variants": {
         "issue": {
-          "legacy": "issue-update",
           "args": ["issue-update", "--no-cache"],
           "parameters": {
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},

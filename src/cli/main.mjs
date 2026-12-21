@@ -11,11 +11,12 @@ import { prepare, execute } from '../core/run.mjs';
 export const projectRoot = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 const builtinRoot = path.join(projectRoot, 'src', 'tools');
 const help = `Engineering toolkit (project-local; does not install or configure Pi)
-Usage: toolkit COMMAND [arguments] [--state FILE] [--json]
+Usage: toolkit COMMAND [arguments] [--state FILE] [--json] [--pretty]
   init --yes                         Register the bundled tools in a new local state
   migrate-names --yes                 Migrate old IDs; renamed/merged tools stay disabled
   list [--skills] [--json]           List tools, availability and diagnostics
-  info ID [ACTION ...] [--json]      Show tool details or selected action contracts
+  info ID [ACTION ...] [--json]      Show tool index or selected action contracts
+  info ID --full [--json]            Show the full tool definition
   skill ID [ENTRY]                   Return module or entry instructions (not execute them)
   resources ID                       List declared resources
   resource ID RELATIVE_PATH           Read one declared resource
@@ -31,14 +32,15 @@ Usage: toolkit COMMAND [arguments] [--state FILE] [--json]
                 [--dry-run] [--confirm SHA256]
 
 list/info/skill/resource return text unless --json. Other commands return JSON.
+JSON output is compact by default; add --pretty for indented output.
 Default state: TOOLKIT_STATE, .local/pi-adapter.json, or .local/toolkit-state.json.
 Actions are argv-based, never shell strings. Non-read actions require an exact preview digest.
 Confirmation is a caller contract, not user authentication or a sandbox.
 `;
-const booleanOptions = new Set(['json', 'yes', 'dry-run', 'skills', 'review', 'plan']);
-const common = ['state', 'json'];
+const booleanOptions = new Set(['json', 'pretty', 'full', 'yes', 'dry-run', 'skills', 'review', 'plan']);
+const common = ['state', 'json', 'pretty'];
 const allowed = {
-  help: [], init: ['yes'], 'migrate-names': ['yes'], list: ['skills'], info: [], skill: [], resources: [], resource: [],
+  help: [], init: ['yes'], 'migrate-names': ['yes'], list: ['skills'], info: ['full'], skill: [], resources: [], resource: [],
   doctor: [], validate: ['plan'], add: [], enable: ['trust', 'review'], disable: [], remove: ['yes'],
   run: ['input', 'cwd', 'timeout', 'dry-run', 'confirm'],
 };
@@ -66,7 +68,7 @@ function parse(argv) {
   for (const key of Object.keys(options)) check([...common, ...allowed[command]].includes(key), 'USAGE', `Unsupported option for ${command}: --${key}`);
   return { command, args: positional, options };
 }
-function json(data) { process.stdout.write(JSON.stringify({ ok: true, data }, null, 2) + '\n'); }
+function json(data, pretty) { process.stdout.write(JSON.stringify({ ok: true, data }, null, pretty ? 2 : undefined) + '\n'); }
 function printable(value) {
   return String(value).replace(/[\u0000-\u001f\u007f-\u009f]/g, char => JSON.stringify(char).slice(1, -1));
 }
@@ -97,7 +99,7 @@ function listText(data) {
   }
   return lines.join('\n') + '\n';
 }
-function toolInfo(view, tool, selection = []) {
+function fullInfo(view, tool, selection = []) {
   const details = summary(view, tool);
   let definition = tool.definition;
   if (selection.length) {
@@ -108,16 +110,33 @@ function toolInfo(view, tool, selection = []) {
   const dependencies = Object.fromEntries(details.actions.map(name => [name, actionDependencies(definition.actions[name])]));
   return { ...details, definition, dependencies };
 }
+function indexInfo(view, tool) {
+  const details = summary(view, tool);
+  const { definition } = tool;
+  const actions = Object.fromEntries(Object.entries(definition.actions).map(([name, action]) => [name, {
+    description: action.description, effect: action.effect, output: action.output,
+    ...(action.variants ? { variants: Object.keys(action.variants) } : {}) }]));
+  const index = { version: definition.version, actions,
+    ...(definition.entries ? { entries: Object.fromEntries(Object.entries(definition.entries).map(([name, entry]) => [name, entry.title])) } : {}) };
+  const dependencies = Object.fromEntries(details.actions.map(name => [name, actionDependencies(definition.actions[name])]));
+  return { ...details, definition: index, dependencies };
+}
 function infoText(data) {
+  const { definition } = data;
+  const actionText = action => {
+    if (Array.isArray(action.variants)) return action;
+    if (action.variants) return { description: action.description, effect: action.effect, output: action.output, variants: Object.keys(action.variants) };
+    return action;
+  };
   const fields = {
     Tool: data.id, Name: data.title, Status: data.available ? 'Available' : `Unavailable: ${data.reason}`,
     Registered: data.registered, Enabled: data.enabled, Description: data.description,
     Source: data.source, Directory: data.root, 'SHA-256': data.digest, 'Manual only': data.manualOnly,
     Requires: data.requires, Skill: data.skill,
-    ...(data.definition.resources && { Entries: data.definition.entries ?? {}, Resources: data.definition.resources }),
-    Actions: Object.fromEntries(Object.entries(data.definition.actions).map(([name, action]) => [name,
-      action.variants ? { description: action.description, resource: Object.keys(action.variants) } : action])),
-    'Missing dependencies': data.dependencies, 'Format version': data.definition.version,
+    ...(definition.entries && { Entries: definition.entries }),
+    ...(definition.resources && { Resources: definition.resources }),
+    Actions: Object.fromEntries(Object.entries(definition.actions).map(([name, action]) => [name, actionText(action)])),
+    'Missing dependencies': data.dependencies, 'Format version': definition.version,
   };
   return Object.entries(fields).flatMap(([name, value]) => detailLines(name, value)).join('\n') + '\n';
 }
@@ -156,11 +175,6 @@ function skillContent(tool, stateFile, entry) {
   const toolkitPath = path.join(projectRoot, 'toolkit');
   let body = fs.readFileSync(skill, 'utf8');
   if (entry !== undefined) {
-    // Existing project adapters still request the former Redmine workflow names.
-    if (tool.source === 'builtin' && tool.definition.id === 'redmine') {
-      const previous = { 'test-plan': 'create-plan', 'issue-analysis': 'analyze-issue', 'issue-reply': 'draft-reply' };
-      if (Object.hasOwn(previous, entry)) entry = previous[entry];
-    }
     check(Object.hasOwn(tool.definition.entries ?? {}, entry), 'RESOURCE', `Unknown entry: ${entry}`);
     const resource = tool.definition.entries[entry].resource;
     const file = inside(tool.root, resource);
@@ -190,7 +204,7 @@ export async function main(argv = process.argv.slice(2)) {
     const entry = state.tools[args[0]];
     check(view.tools.has(args[0]), 'INVALID', 'Cannot enable a missing/invalid tool');
     const tool = findTool(view, args[0]);
-    const data = toolInfo(view, tool);
+    const data = fullInfo(view, tool);
     process.stderr.write(`State: ${printable(stateFile)}\nRegistered SHA-256: ${entry.digest}\n${infoText(data)}\nReview the source in Directory above. Type yes to trust and enable this exact version: `);
     const input = createInterface({ input: process.stdin, terminal: false });
     let answer;
@@ -271,7 +285,7 @@ export async function main(argv = process.argv.slice(2)) {
       if (['add', 'enable'].includes(command)) healthy(view, previous);
       else if (!['disable', 'remove'].includes(command)) healthy(view);
       if (command !== 'migrate-names' || renamed.length || merged.length || state.version !== previousVersion) saveState(stateFile, state);
-      json({ operation: command, state: stateFile, ...(renamed ? { renamed, merged } : {}), tools: [...view.tools.values()].map(tool => summary(view, tool)), diagnostics: view.diagnostics });
+      json({ operation: command, state: stateFile, ...(renamed ? { renamed, merged } : {}), tools: [...view.tools.values()].map(tool => summary(view, tool)), diagnostics: view.diagnostics }, options.pretty);
       return 0;
     });
   }
@@ -309,11 +323,11 @@ export async function main(argv = process.argv.slice(2)) {
       if (configDigest !== undefined) check(plan.files.config.sha256 === configDigest, 'INPUT', 'Archive config changed during planning');
       if (options['dry-run']) {
         const { environmentDigest, ...publicPlan } = plan;
-        json(publicPlan);
+        json(publicPlan, options.pretty);
         return 0;
       }
       const result = await execute(plan, options.confirm);
-      process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+      process.stdout.write(JSON.stringify(result, null, options.pretty ? 2 : undefined) + '\n');
       return result.ok ? result.exitCode : (result.exitCode || 1);
     }, () => actionContract(findTool(viewNow(), args[0], true).definition, args[1]).effect === 'read');
   }
@@ -336,26 +350,26 @@ export async function main(argv = process.argv.slice(2)) {
       const tool = view.tools.get(id);
       check(tool.digest === state.tools[id].digest, 'REGISTRY', `Source changed during planning: ${id}`);
       for (const dependency of tool.definition.requires) visit(dependency);
-      const { root, digest, requires, dependencies, actions } = toolInfo(view, tool);
+      const { root, digest, requires, dependencies, actions } = fullInfo(view, tool);
       const blocked = requires.filter(dep => existing.tools.has(dep) && existing.reason(dep));
       const effects = Object.fromEntries(actions.map(name => [name, tool.definition.actions[name].effect]));
       tools.push({ id, root, digest, requires, blocked, effects, dependencies });
     }
     for (const id of candidates) visit(id);
-    json({ state: stateFile, tools });
+    json({ state: stateFile, tools }, options.pretty);
     return 0;
   }
   if (command === 'validate' && args.length) {
     count(args, 1);
     const tool = loadTool(path.resolve(args[0]));
-    json({ id: tool.definition.id, digest: tool.digest, definition: tool.definition });
+    json({ id: tool.definition.id, digest: tool.digest, definition: tool.definition }, options.pretty);
     return 0;
   }
   const view = viewNow();
   if (command === 'doctor') {
     const selected = args.length ? [findTool(view, args[0])] : [...view.tools.values()];
     const tools = selected.map(tool => {
-      const { id, enabled, available, reason, dependencies } = toolInfo(view, tool, args.slice(1));
+      const { id, enabled, available, reason, dependencies } = fullInfo(view, tool, args.slice(1));
       const missing = Object.fromEntries(Object.entries(dependencies).filter(([, items]) => items.length));
       return { id, enabled, available, reason, missing };
     });
@@ -364,7 +378,7 @@ export async function main(argv = process.argv.slice(2)) {
     const ready = initialized && !diagnostics.length && tools.every(tool =>
       (!args.length && !tool.enabled) || (tool.available && !Object.keys(tool.missing).length));
     json({ ready, initialized, state: stateFile, toolkit: readJson(path.join(projectRoot, 'package.json')).version,
-      node: process.version, tools, diagnostics });
+      node: process.version, tools, diagnostics }, options.pretty);
     return ready ? 0 : 1;
   }
   if (command === 'list' || command === 'validate') {
@@ -378,36 +392,29 @@ export async function main(argv = process.argv.slice(2)) {
         ...(options.skills ? { entries: tool.definition.entries ?? {} } : {}) };
     });
     const data = { initialized: fs.existsSync(stateFile), state: stateFile, tools, diagnostics: view.diagnostics };
-    if (command === 'list' && !options.json) process.stdout.write(listText(data)); else json(data);
+    if (command === 'list' && !options.json) process.stdout.write(listText(data)); else json(data, options.pretty);
     return view.diagnostics.length ? 1 : 0;
   }
   if (command === 'info') count(args, 1, Infinity);
   else count(args, command === 'resource' ? 2 : 1, command === 'resources' ? 1 : 2);
   const tool = findTool(view, args[0], command !== 'info');
   if (command === 'info') {
-    const data = toolInfo(view, tool, args.slice(1));
-    if (options.json) json(data); else process.stdout.write(infoText(data));
+    check(!(options.full && args.length > 1), 'USAGE', '--full cannot be combined with action selection');
+    const data = options.full ? fullInfo(view, tool)
+      : args.length > 1 ? fullInfo(view, tool, args.slice(1)) : indexInfo(view, tool);
+    if (options.json) json(data, options.pretty); else process.stdout.write(infoText(data));
   } else if (command === 'skill') {
     const data = skillContent(tool, stateFile, args[1]);
-    if (options.json) json(data); else process.stdout.write(data.content + '\n');
-  } else if (command === 'resources') json(tool.definition.resources);
+    if (options.json) json(data, options.pretty); else process.stdout.write(data.content + '\n');
+  } else if (command === 'resources') json(tool.definition.resources, options.pretty);
   else if (command === 'resource') {
     let relative = args[1];
     if (!tool.definition.resources.includes(relative) && tool.definition.skill) relative = path.posix.join(path.posix.dirname(tool.definition.skill), relative);
     // Do not normalize a caller's traversal into an otherwise valid resource.
     check(!args[1].split(/[\\/]/).some(part => part === '..' || part === '.') && !path.isAbsolute(args[1]), 'PATH', 'Resource traversal is not allowed');
-    // Older project adapters use the former guide and nested reference paths.
-    if (tool.source === 'builtin' && !tool.definition.resources.includes(relative)) {
-      const guide = /^references\/([a-z-]+)\/guide\.md$/.exec(relative);
-      if (guide && tool.definition.id !== 'redmine') {
-        relative = tool.definition.entries?.[guide[1]]?.resource ?? relative;
-      } else {
-        relative = relative.replace(/^references\/(cpp|review|description)\/references\/([a-z-]+\.md)$/, 'references/$1/$2');
-      }
-    }
     check(tool.definition.resources.includes(relative), 'RESOURCE', 'Resource is not declared');
     const data = fs.readFileSync(inside(tool.root, relative));
-    if (options.json) json({ path: relative, encoding: isUtf8(data) ? 'utf8' : 'base64', content: data.toString(isUtf8(data) ? 'utf8' : 'base64') });
+    if (options.json) json({ path: relative, encoding: isUtf8(data) ? 'utf8' : 'base64', content: data.toString(isUtf8(data) ? 'utf8' : 'base64') }, options.pretty);
     else { check(isUtf8(data), 'RESOURCE', 'Binary resource requires --json'); process.stdout.write(data); }
   }
   return 0;

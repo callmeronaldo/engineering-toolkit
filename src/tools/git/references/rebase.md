@@ -10,7 +10,7 @@
 
 - 确认目标是本地分支，核对仓库、当前工作树、目标分支及基线的完整 SHA、分支工作树占用、暂存和未暂存变更。存在已有 rebase/merge/cherry-pick/revert 或未提交的受跟踪变更时停止；包括 Git 配置忽略的子模块受跟踪改动。不要自行 stash、reset 或清理。未跟踪文件保留，操作期间不得并发修改同一仓库的相关分支和工作树。
 - 明确是否允许 fetch；跳过 fetch 时告知用户基线是本地已有的 ref，可能过时。使用 `git rev-parse --verify "refs/heads/$BRANCH^{commit}"` 和 `git rev-parse --verify "$BASE_REF^{commit}"` 获取实际完整 SHA，与预览一起核对，不为 SHA 另设一次审批。
-- 查看 `toolkit info git`。将以下 JSON 中的 SHA 占位符替换为上述结果后保存为 `start.json`；`noFetch: true` 不访问远端：
+- 查看 `toolkit info git rebase-start rebase-finish rebase-status rebase-abort`（或 `--full`）。将以下 JSON 中的 SHA 占位符替换为上述结果后保存为 `start.json`；`noFetch: true` 不访问远端：
 
 ```json
 {"branch":"feature/example","base":"origin/develop","expectedBranch":"<完整分支SHA>","expectedBase":"<完整基线SHA>","noFetch":true}
