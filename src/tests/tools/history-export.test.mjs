@@ -266,6 +266,20 @@ test('Archive inputs reject invalid UTF-8 and source configurations reject inval
   assert.throws(()=>piSource({instance:'x',roots:[root],projectRoots:[root],includeToolText:1}),/includeToolText/);
 });
 
+test('Pi skips subagent artifact directories without marking coverage partial', async t => {
+  const f = fixture(t), root=path.join(f.dir,'sessions'), project=path.join(f.dir,'project');
+  const artifactDir=path.join(root,'project','subagent-artifacts');
+  fs.mkdirSync(artifactDir,{recursive:true});fs.mkdirSync(project,{recursive:true});
+  fs.writeFileSync(path.join(root,'project','s.jsonl'),[
+    {type:'session',id:'session',cwd:project,version:3,timestamp:'2020-01-01T00:00:00Z'},
+    {type:'message',id:'a',message:{role:'user',content:'work'}}
+  ].map(JSON.stringify).join('\n')+'\n');
+  fs.writeFileSync(path.join(artifactDir,'x_transcript.jsonl'),
+    JSON.stringify({version:1,recordType:'message',source:'foreground',role:'user',text:'artifact'})+'\n');
+  const result=await f.run(local,['pi'],{instance:'local',roots:[root],projectRoots:[project]},'pi-artifact');
+  assert.equal(result.status,0);assert.equal(result.summary.complete,true);assert.equal(result.summary.records,2);
+  assert(!JSON.stringify(result.rows).includes('artifact'));
+});
 test('Pi malformed fields are preserved as omitted values with partial coverage', async t => {
   const f=fixture(t), root=path.join(f.dir,'sessions'), project=path.join(f.dir,'project');
   fs.mkdirSync(root,{recursive:true});fs.mkdirSync(project,{recursive:true});

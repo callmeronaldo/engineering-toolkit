@@ -11,7 +11,11 @@ function* walk(dir, archive) {
   for (const e of entries) {
     const full = path.join(dir, e.name);
     if (e.isSymbolicLink()) { archive.fail('linked-source-skipped'); continue; }
-    if (e.isDirectory()) yield* walk(full, archive);
+    if (e.isDirectory()) {
+      // pi-subagents writes prompt transcripts beside sessions; they are artifacts, not session logs.
+      if (e.name === 'subagent-artifacts') continue;
+      yield* walk(full, archive);
+    }
     else if (e.isFile() && e.name.endsWith('.jsonl')) yield full;
   }
 }

@@ -215,7 +215,7 @@ DingTalk 详细字段、复合消息 ID、回复引用及会话范围遵循
 | --- | --- | --- |
 | Redmine | instance、projectIds、userIds、includeText | 全状态工单、相关非私密 Journal、工时；历史经办保留结构化转派 ID；工时引用但已迁出项目的工单不采集 |
 | GitLab | instance、host、projectIds、userIds、authorEmails、includeText | 可见 MR、Issue、Discussion 中相关记录及可见 refs 的提交；邮箱归属只是候选 |
-| Pi | instance、roots、projectRoots、includeText、includeToolText | 授权根下 JSONL，按工作目录白名单保留会话与条目，含可解析分支 |
+| Pi | instance、roots、projectRoots、includeText、includeToolText | 授权根下 JSONL，按工作目录白名单保留会话与条目，含可解析分支；跳过 `subagent-artifacts` 产物目录 |
 | file | path | 已标准化的归档；不访问原始服务或聊天缓存 |
 
 includeText 默认关闭；Pi 工具结果正文另需 includeToolText。
