@@ -14,6 +14,8 @@
 | 索引 | `src/core/archive-index.mjs` | 逐文件暂存校验、排除无效输入、跨文件去重、分组统计 |
 | 来源适配 | `src/tools/redmine/source.mjs`、`src/tools/gitlab/source.mjs`、`src/tools/personal-work/source.mjs` | 在授权范围内读取原始数据、映射 Activity、报告可解释失败 |
 
+GitLab 来源按作者邮箱候选查询 commit；结果达到单页上限时按可见分支与标签逐 ref 分页并去重。MR/Issue 列表按创建时间升序分页，并对跨页重叠记录去重；请求失败进行有限次重试。
+
 ```mermaid
 flowchart TD
     CLI["Toolkit CLI<br/>src/cli/main.mjs"] --> REG["注册表与状态<br/>core/registry.mjs / state.mjs"]

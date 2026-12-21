@@ -21,15 +21,21 @@ export function source(cfg) {
     scope: { host: cfg.host, projectIds: [...projects], userIds: [...users], authorEmails: [...emails], includeText },
     limitations: ['authorized-projects-visible-history-only', 'non-atomic-pagination', 'no-recovery-of-deleted-refs-or-objects', 'commit-author-email-is-candidate-attribution', 'commit-diffs-not-collected', 'events-api-not-used'],
     async collect(archive) {
+      const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
       function get(endpoint) {
         // GET explicitly; never login, change configuration, or use shell interpolation.
-        let output;
-        try {
-          output = execFileSync('glab', ['api', '--method', 'GET', '--hostname', cfg.host, endpoint],
-            { encoding: 'utf8', timeout: 60000, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-        } catch { throw new SourceFailure('gitlab request failed'); }
-        try { return JSON.parse(output); }
-        catch { throw new SourceFailure('invalid gitlab response'); }
+        for (let attempt = 0; ; attempt++) {
+          let output;
+          try {
+            output = execFileSync('glab', ['api', '--method', 'GET', '--hostname', cfg.host, endpoint],
+              { encoding: 'utf8', timeout: 60000, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+          } catch {
+            if (attempt < 2) { pause(500 * (attempt + 1)); continue; }
+            throw new SourceFailure('gitlab request failed');
+          }
+          try { return JSON.parse(output); }
+          catch { throw new SourceFailure('invalid gitlab response'); }
+        }
       }
       function* pages(endpoint, query = '') {
         const seen = new Set();
@@ -37,12 +43,16 @@ export function source(cfg) {
           const rows = get(endpoint + '?per_page=100&page=' + page + (query ? '&' + query : ''));
           if (!Array.isArray(rows)) throw new SourceFailure('expected array');
           if (!rows.length) break;
+          let fresh = 0;
           for (const row of rows) {
             if (!row || typeof row !== 'object' || Array.isArray(row)) throw new SourceFailure('invalid record');
             const id = row.id;
-            if (id === undefined || id === null || seen.has(String(id))) throw new SourceFailure('missing or repeated id across pages');
-            seen.add(String(id)); yield row;
+            if (id === undefined || id === null) throw new SourceFailure('missing id');
+            const key = String(id);
+            if (seen.has(key)) continue;
+            seen.add(key); fresh++; yield row;
           }
+          if (fresh === 0) throw new SourceFailure('pagination did not advance');
         }
       }
       const own = x => users.has(x?.id);
@@ -58,7 +68,7 @@ export function source(cfg) {
         }
         for (const [collection, type] of [['merge_requests', 'mr'], ['issues', 'issue']]) {
           try {
-            for (const item of pages(root + '/' + collection, 'scope=all&state=all')) {
+            for (const item of pages(root + '/' + collection, 'scope=all&state=all&order_by=created_at&sort=asc')) {
               const iid = item.iid;
               if (!Number.isSafeInteger(iid) || item.project_id !== undefined && item.project_id !== projectId) { archive.fail('invalid-item-scope', projectId); continue; }
               const key = projectId + ':' + iid;
@@ -108,19 +118,62 @@ export function source(cfg) {
             archive.fail('item-pagination-failed', { projectId, type });
           }
         }
+        const seenCommits = new Set();
+        let refs;
+        const emitCommit = item => {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) throw new SourceFailure('invalid commit');
+          if (!emails.has(String(item.author_email ?? '').toLowerCase())) return;
+          const id = typeof item.id === 'string' ? item.id : '';
+          if (!/^[0-9a-f]{40,64}$/i.test(id)) { archive.fail('invalid-commit-id', projectId); return; }
+          const key = id.toLowerCase();
+          if (seenCommits.has(key)) return;
+          seenCommits.add(key);
+          if (item.parent_ids !== undefined && !Array.isArray(item.parent_ids)) { archive.fail('invalid-commit', { projectId, id }); return; }
+          const omissions = [];
+          const occurred = timeField(item.authored_date, omissions);
+          if (occurred === undefined) archive.fail('invalid-activity-field', { entity: 'commit', id, field: 'occurred_at' });
+          archive.add(record('gitlab', instance, 'commit', projectId + ':' + id, {
+            project_ref: projectId, actor_id: null, occurred_at: occurred ?? null,
+            refs: (item.parent_ids ?? []).filter(v => typeof v === 'string' && v.trim()).map(v => 'gitlab:commit:' + projectId + ':' + v), payload: {
+              sha: id, attribution: 'author-email-match', authored_date: item.authored_date, committed_date: item.committed_date,
+              title: textField(item.title, includeText, omissions, 'title'), message: textField(item.message, includeText, omissions, 'message') }, omissions }));
+        };
+        const refsForProject = () => {
+          if (refs) return refs;
+          refs = [];
+          const seenRefs = new Set();
+          for (const endpoint of [root + '/repository/branches', root + '/repository/tags']) {
+            for (let page = 1; ; page++) {
+              const rows = get(endpoint + '?per_page=100&page=' + page);
+              if (!Array.isArray(rows)) throw new SourceFailure('expected array');
+              if (!rows.length) break;
+              let fresh = 0;
+              for (const row of rows) {
+                if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.name !== 'string' || !row.name.trim()) throw new SourceFailure('invalid ref');
+                if (seenRefs.has(row.name)) continue;
+                seenRefs.add(row.name); refs.push(row.name); fresh++;
+              }
+              if (fresh === 0) throw new SourceFailure('pagination did not advance');
+            }
+          }
+          return refs;
+        };
         try {
-          for (const item of pages(root + '/repository/commits', 'all=true')) {
-            if (!emails.has(String(item.author_email ?? '').toLowerCase())) continue;
-            if (!/^[0-9a-f]{40,64}$/i.test(item.id)) { archive.fail('invalid-commit-id', projectId); continue; }
-            if (item.parent_ids !== undefined && !Array.isArray(item.parent_ids)) { archive.fail('invalid-commit', { projectId, id: item.id }); continue; }
-            const omissions = [];
-            const occurred = timeField(item.authored_date, omissions);
-            if (occurred === undefined) archive.fail('invalid-activity-field', { entity: 'commit', id: item.id, field: 'occurred_at' });
-            archive.add(record('gitlab', instance, 'commit', projectId + ':' + item.id, {
-              project_ref: projectId, actor_id: null, occurred_at: occurred ?? null,
-              refs: (item.parent_ids ?? []).filter(v => typeof v === 'string' && v.trim()).map(v => 'gitlab:commit:' + projectId + ':' + v), payload: {
-                sha: item.id, attribution: 'author-email-match', authored_date: item.authored_date, committed_date: item.committed_date,
-                title: textField(item.title, includeText, omissions, 'title'), message: textField(item.message, includeText, omissions, 'message') }, omissions }));
+          for (const email of emails) {
+            const endpoint = root + '/repository/commits';
+            const rows = get(endpoint + '?per_page=100&all=true&author=' + encodeURIComponent(email));
+            if (!Array.isArray(rows)) throw new SourceFailure('expected array');
+            for (const item of rows) emitCommit(item);
+            if (rows.length < 100) continue;
+            // This GitLab server repeats page 1 for all=true; fall back to ref-scoped pages.
+            for (const ref of refsForProject()) {
+              try {
+                for (const item of pages(endpoint, 'ref_name=' + encodeURIComponent(ref) + '&author=' + encodeURIComponent(email))) emitCommit(item);
+              } catch (error) {
+                if (!(error instanceof SourceFailure)) throw error;
+                archive.fail('commit-pagination-failed', { projectId, ref });
+              }
+            }
           }
         } catch (error) {
           if (!(error instanceof SourceFailure)) throw error;

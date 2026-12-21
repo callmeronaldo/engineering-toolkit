@@ -191,7 +191,7 @@ test('GitLab explicitly pages all states and finds participation through discuss
     "const a=process.argv.slice(2); if(a[0]!=='api'||a[1]!=='--method'||a[2]!=='GET'||a[3]!=='--hostname'||a[4]!=='example.test') process.exit(2);",
     "const u=new URL(a[5],'https://example.test/'); const p=u.pathname; const page=Number(u.searchParams.get('page')); let r;",
     "if(p==='/projects/9') r={id:9}; else if(page>1) r=[];",
-    "else if(p==='/projects/9/merge_requests'&&u.searchParams.get('state')==='all') r=[{id:1,iid:2,state:'closed',author:{id:3}}];",
+    "else if(p==='/projects/9/merge_requests'&&u.searchParams.get('state')==='all'&&u.searchParams.get('order_by')==='created_at'&&u.searchParams.get('sort')==='asc') r=[{id:1,iid:2,state:'closed',author:{id:3}}];",
     "else if(p==='/projects/9/merge_requests/2/discussions') r=[{id:'d',notes:[{id:5,author:{id:7},body:'review'}]}];",
     "else if(p==='/projects/9/issues') r=[];",
     "else if(p==='/projects/9/repository/commits'&&u.searchParams.get('all')==='true') r=[{id:'a'.repeat(40),author_email:'self@example.test',authored_date:'2020-01-01'}];",
@@ -302,4 +302,32 @@ test('Malformed GitLab API shape remains partial instead of fatal', async t => {
     {PATH:f.dir+path.delimiter+process.env.PATH});
   assert.equal(malformed.status,2);assert.equal(malformed.summary.complete,false);
   assert(malformed.rows.at(-1).errors.some(e=>e.code==='project-unavailable'));
+});
+
+test('GitLab commit export falls back to ref pages when all=true repeats', async t => {
+  const f=fixture(t), bin=path.join(f.dir,'glab');
+  const fake = [
+    '#!'+process.execPath,
+    "const a=process.argv.slice(2); if(a[0]!=='api'||a[1]!=='--method'||a[2]!=='GET'||a[3]!=='--hostname'||a[4]!=='example.test') process.exit(2);",
+    "const u=new URL(a[5],'https://example.test/'); const p=u.pathname; let r;",
+    "const mk=(i)=>({id:i,author_email:'self@example.test',authored_date:'2020-01-01T00:00:00Z',committed_date:'2020-01-01T00:00:00Z',title:'t',message:'m',parent_ids:[]});",
+    "const num=(i)=>i.toString(16).padStart(40,'0');",
+    "if(p==='/projects/9') r={id:9};",
+    "else if(p==='/projects/9/merge_requests'||p==='/projects/9/issues') r=[];",
+    "else if(p==='/projects/9/repository/commits'){",
+    "  if(!u.searchParams.get('ref_name')) r=Array.from({length:100},(_,i)=>mk(num(i)));",
+    "  else if(u.searchParams.get('ref_name')==='main'&&u.searchParams.get('page')==='1') r=[mk('f'.repeat(40))];",
+    "  else r=[];",
+    "}",
+    "else if(p==='/projects/9/repository/branches'&&u.searchParams.get('page')==='1') r=[{name:'main'}];",
+    "else if(p==='/projects/9/repository/branches'||p==='/projects/9/repository/tags') r=[];",
+    "else process.exit(3); console.log(JSON.stringify(r));"
+  ].join('\n');
+  fs.writeFileSync(bin,fake,{mode:0o700});
+  const result=await f.run(gitlab,[],{instance:'test',host:'example.test',projectIds:[9],userIds:[7],
+    authorEmails:['self@example.test']},'gitlab-ref-fallback',{PATH:f.dir+path.delimiter+process.env.PATH});
+  assert.equal(result.status,0,result.stdout);
+  assert.equal(result.summary.complete,true);
+  assert.equal(result.summary.records,101);
+  assert(result.rows.some(row=>row.kind==='activity'&&row.entity_id.endsWith(':'+'f'.repeat(40))));
 });
