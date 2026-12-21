@@ -140,6 +140,7 @@ test('Redmine all states include historical assignment, own journals and all vis
     {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
   assert.equal(result.summary.complete,true);assert.equal(result.summary.records,3);
   assert.equal(requests.find(u=>u.pathname==='/issues.json').searchParams.get('status_id'),'*');
+  assert(requests.filter(u=>['/issues.json','/time_entries.json'].includes(u.pathname)).every(u=>u.searchParams.get('subproject_id')==='!*'));
   assert(!requests.some(u=>u.searchParams.has('assigned_to_id')||u.searchParams.has('from')));
   const metadata=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7]},'redmine-metadata',
     {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
@@ -169,6 +170,28 @@ test('Redmine time entry referencing an issue moved to another project stays com
   assert.equal(result.status,0);assert.equal(result.summary.complete,true);assert.equal(result.summary.records,1);
   assert.equal(result.rows[0].entity_type,'time-entry');
   assert(result.rows.at(-1).limitations.includes('time-entry-issues-outside-project-not-collected'));
+});
+test('Redmine pagination tolerates live total_count changes',async t=>{
+  const f=fixture(t);
+  const server=http.createServer((req,res)=>{
+    const u=new URL(req.url,'http://localhost');
+    res.setHeader('Content-Type','application/json');
+    if(u.pathname==='/time_entries.json'){res.end(JSON.stringify({offset:0,total_count:0,time_entries:[]}));return;}
+    if(u.pathname==='/issues.json'){
+      const offset=Number(u.searchParams.get('offset'));
+      const page=offset===0?{offset,total_count:2,issues:[{id:42,project:{id:9}}]}
+        :offset===1?{offset,total_count:3,issues:[{id:43,project:{id:9}}]}
+        :{offset,total_count:3,issues:[{id:44,project:{id:9}}]};
+      res.end(JSON.stringify(page));return;
+    }
+    const id=Number(u.pathname.match(/^\/issues\/(\d+)\.json$/)?.[1]);
+    if(id) res.end(JSON.stringify({issue:{id,project:{id:9},author:{id:7},journals:[]}}));
+    else {res.writeHead(404);res.end();}
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const result=await f.run(redmine,['activity-archive'],{instance:'test',projectIds:[9],userIds:[7]},'redmine-live-count',
+    {REDMINE_BASE_URL:'http://127.0.0.1:'+server.address().port,REDMINE_API_KEY:''});
+  assert.equal(result.status,0);assert.equal(result.summary.complete,true);assert.equal(result.summary.records,3);
 });
 test('Redmine issue detail request failure remains partial',async t=>{
   const f=fixture(t);

@@ -2,17 +2,29 @@ import client from './client.js';
 import { requireIds, requireIdentity, record, textField, timeField, idField, booleanOption, SourceFailure } from '../../core/activity-archive.mjs';
 import { keys } from '../../core/files.mjs';
 
+async function request(endpoint, options) {
+  let last;
+  for (let attempt = 0; ; attempt++) {
+    try { return await client.request('GET', endpoint, options); }
+    catch (error) {
+      last = error;
+      const status = error?.status;
+      if (status && status >= 400 && status < 500 && status !== 429) break;
+      if (attempt >= 2) break;
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+  throw new SourceFailure(last?.message ?? 'redmine request failed');
+}
 async function* pages(resource, query) {
   let offset = 0, total, seen = new Set();
   do {
-    let page;
-    try { page = await client.request('GET', '/' + resource + '.json', { query: { ...query, limit: 100, offset } }); }
-    catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
+    const page = await request('/' + resource + '.json', { query: { ...query, limit: 100, offset } });
     if (!page || typeof page !== 'object' || Array.isArray(page)) throw new SourceFailure('invalid pagination response');
-    const rows = page[resource];
-    total ??= page.total_count;
-    if (!Array.isArray(rows) || !Number.isSafeInteger(total) || total < 0 || page.total_count !== total ||
-        page.offset !== offset || rows.length > 100 || offset + rows.length > total || (!rows.length && offset < total)) throw new SourceFailure('inconsistent pagination');
+    const rows = page[resource], pageTotal = page.total_count;
+    if (!Array.isArray(rows) || !Number.isSafeInteger(pageTotal) || pageTotal < 0 || page.offset !== offset ||
+        rows.length > 100 || offset + rows.length > pageTotal || (!rows.length && offset < pageTotal)) throw new SourceFailure('inconsistent pagination');
+    total = pageTotal;
     for (const row of rows) {
       if (!row || typeof row !== 'object' || Array.isArray(row) || !Number.isSafeInteger(row.id) || seen.has(row.id)) throw new SourceFailure('duplicate or missing id');
       seen.add(row.id); yield row;
@@ -40,7 +52,7 @@ export function source(cfg) {
         const relevantByTime = new Set();
         for (const userId of users) {
           try {
-            for await (const row of pages('time_entries', { project_id: projectId, user_id: userId })) {
+            for await (const row of pages('time_entries', { project_id: projectId, user_id: userId, subproject_id: '!*' })) {
               if (row.project?.id !== projectId || row.user?.id !== userId) { archive.fail('time-entry-scope-mismatch', row.id); continue; }
               if (row.issue?.id) relevantByTime.add(row.issue.id);
               const omissions = [];
@@ -60,9 +72,7 @@ export function source(cfg) {
           if (seenIssues.has(id)) return;
           seenIssues.add(id);
           try {
-            let response;
-            try { response = await client.request('GET', '/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } }); }
-            catch (error) { throw new SourceFailure(error?.message ?? 'redmine request failed'); }
+            const response = await request('/issues/' + id + '.json', { query: { include: 'journals,relations,children,changesets' } });
             const issue = response?.issue;
             // A time entry can reference an issue moved to another project later; that issue is outside the authorized scope, not a failure.
             if (referenced && issue?.id === id && issue.project?.id !== projectId) return;
@@ -111,7 +121,7 @@ export function source(cfg) {
           }
         }
         try {
-          for await (const issue of pages('issues', { project_id: projectId, status_id: '*', sort: 'id:asc' })) {
+          for await (const issue of pages('issues', { project_id: projectId, status_id: '*', sort: 'id:asc', subproject_id: '!*' })) {
             if (issue.project?.id !== projectId) { archive.fail('issue-scope-mismatch', issue.id); continue; }
             await inspect(issue.id);
           }

@@ -115,7 +115,7 @@ Group 是唯一版本记录的结构计数，不是工作量或贡献量。
 
 | 来源 | 字段 |
 | --- | --- |
-| redmine | instance：必填实例别名；projectIds、userIds：必填、非空、不重复的正整数数组；includeText：可选布尔，默认 false |
+| redmine | instance：必填实例别名；projectIds、userIds：必填、非空、不重复的正整数数组；includeText：可选布尔，默认 false。projectId 仅指项目本身，不自动包含子项目 |
 | gitlab | instance：必填实例别名；host：必填主机名，可带 1–65535 端口；projectIds、userIds：必填、非空、不重复的正整数数组；authorEmails：必填、非空、不重复的字符串数组，匹配时按小写处理；includeText：可选布尔，默认 false |
 | pi | instance：必填实例别名；roots：必填、非空、不重复的已存在绝对目录，不接受符号链接；projectRoots：必填、非空、不重复的绝对路径；includeText、includeToolText：可选布尔，默认 false |
 | file | path：必填、已完成的绝对普通文件，不接受符号链接 |
