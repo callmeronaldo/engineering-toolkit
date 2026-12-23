@@ -101,7 +101,6 @@
             "trackerId": {"type": "integer", "required": true, "flag": "--tracker-id", "min": 1},
             "field": {"type": "string", "required": false, "flag": "--field"}
           },
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
         "issue-statuses": {"args": ["issue-status-list", "--no-cache"], "parameters": {}, "output": "text"},
@@ -262,7 +261,6 @@
             "fixedVersionId": {"type": "integer", "required": false, "flag": "--fixed-version-id", "min": 1},
             "parentIssueId": {"type": "integer", "required": false, "flag": "--parent-issue-id", "min": 1}
           },
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
         "reply": {
@@ -272,7 +270,6 @@
             "notes": {"type": "string", "required": false, "flag": "--notes"},
             "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
           },
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
         "time-entry": {
@@ -308,7 +305,6 @@
             "output": {"type": "string", "required": true, "flag": "--output"}
           },
           "effect": "local-write",
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 3600000,
           "exitCodes": {"0": "complete", "2": "partial"}
         }
@@ -344,7 +340,6 @@
             "notes": {"type": "string", "required": false, "flag": "--notes"},
             "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
           },
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 180000
         },
         "reply": {
@@ -356,7 +351,6 @@
             "notes": {"type": "string", "required": false, "flag": "--notes"},
             "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
           },
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 150000
         }
       }
@@ -380,8 +374,7 @@
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
             "expectedSubject": {"type": "string", "required": true, "flag": "--expected-subject"},
             "expectedUpdatedOn": {"type": "string", "required": true, "flag": "--expected-updated-on"}
-          },
-          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
+          }
         }
       }
     }

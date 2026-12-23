@@ -229,3 +229,16 @@ test('entry routing evaluation cases use existing module IDs', () => {
     assert(item.expectations.every(expectation => typeof expectation === 'string' && expectation.trim()));
   }
 });
+
+test('Redmine declares only the base URL as required environment', () => {
+  const tool = loadTool(path.join(projectRoot, 'src/tools/redmine'));
+  for (const [name, action] of Object.entries(tool.definition.actions)) {
+    assert.deepEqual(action.environment, ['REDMINE_BASE_URL'], name);
+    for (const [resource, variant] of Object.entries(action.variants ?? {})) {
+      assert.equal(Object.hasOwn(variant, 'environment'), false, `${name}.${resource}`);
+    }
+  }
+  const guide = text('src/tools/redmine/SKILL.md');
+  assert.match(guide, /`REDMINE_API_KEY` 为可选认证变量/);
+  assert.match(guide, /缺失时由目标服务按权限返回错误/);
+});
