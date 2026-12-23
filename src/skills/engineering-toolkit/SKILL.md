@@ -10,7 +10,7 @@ metadata:
 
 # 工程工具
 
-下列 `模块 子入口` 是 `toolkit skill` 的参数。已知子任务直接用 `toolkit skill <id> <entry>`，一次获取共同约束和专项指引，不必先读父模块。Pi 菜单列出可用模块和子入口；不提供旧模块名称的兼容承诺。
+下列 `模块 子入口` 是 `toolkit skill` 的参数。已知子任务直接用 `toolkit skill <id> <entry>`，一次获取共同约束和专项指引，不必先读父模块；只补资料或直接读取已声明资源时用 `toolkit resource`。Pi 菜单列出可用模块和子入口；不提供旧模块名称的兼容承诺。
 
 撰写、改写或评审技术文档、规划方案、分析报告、操作指引和复盘记录时，先读[文档写作与格式规范](references/document-format.md)。优先保留用户指定格式和业务模块的必填项，再按规范组织正文与图表。
 
@@ -31,7 +31,7 @@ metadata:
 ## 获取指引与执行动作
 
 1. **直达所需模块。** 用本 Skill 目录向上三级的 `toolkit` 绝对路径，不依赖 PATH 同名命令。CLI 可优先用 `--state`；否则 CLI 和 Pi 按 `TOOLKIT_STATE`、`.local/pi-adapter.json`、包内 `.local/toolkit-state.json` 的顺序选择状态。未确定子任务但已知 ID 直接用 `toolkit skill <id>`；需要 `toolkitPath`、`stateFile` 才加 `--json`。查未知能力或排查状态才用 `list`；本轮始终使用同一状态。
-2. **按需读取资料。** 已读父模块时用 `toolkit resource <id> <resource-path>` 补缺失资料，已附正文不重读。未知路径才用 `toolkit resources <id>`。
+2. **按需读取资料。** 补充资料或读取已声明资源时用 `toolkit resource <id> <resource-path>`，已附正文不重读；未知路径才用 `toolkit resources <id>`。
 3. **执行已声明动作。** 同模块已知动作用 `toolkit info <id> <action> ...` 一次核对参数、退出码和依赖；查动作索引用 `toolkit info <id>`，审核或核对完整定义用 `toolkit info <id> --full`。按契约使用 `toolkit run <id> <action> --input <JSON文件> --cwd <工作目录>`；没有声明动作时由 Agent 按授权处理，不虚构动作。同一状态的 `run` 默认串行，不把一批查询直接并发发出。
 4. **分别校验命令与业务结果。** 先取得原命令的输出、退出码和错误，再解析结果；不默认依赖 `jq`，可用现有 Python 3 或 Node.js。解析失败优先复用已有输出，不为换解析器重发请求。结合 `ok`、`status`、覆盖/分页和目标回读判断结果；`complete` 不是业务成功或数据完整证明。
 

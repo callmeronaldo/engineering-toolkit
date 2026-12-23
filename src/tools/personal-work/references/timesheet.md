@@ -42,7 +42,7 @@ toolkit run personal-work pi-activity --input pi.json --dry-run
 
 仅从指定仓库、当前目录及统计期工作会话识别仓库，用 remote、工单或 MR 佐证归属。按所选时区查期间内 `git log --all`；`--author` 是模式匹配，再按姓名、邮箱精确核对。区分提交日期与原作者日期，按补丁、工单和主题去重 rebase、cherry-pick 和多份克隆。
 
-先读 `toolkit resource gitlab references/query.md`，只读查看已识别工作项目的 MR、评论及合并时间。新增候选工单回查详情，作者不明待确认。不能仅因打开过仓库就认定工作归属。
+先读 `toolkit skill gitlab query`，只读查看已识别工作项目的 MR、评论及合并时间。新增候选工单回查详情，作者不明待确认。不能仅因打开过仓库就认定工作归属。
 
 ### 钉钉与用户补充
 

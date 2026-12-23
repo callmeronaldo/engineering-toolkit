@@ -53,7 +53,7 @@ metadata:
 当需要访问 Redmine 或 GitLab 时，先使用以下 Skill：
 
 - Redmine 查询使用 `toolkit skill redmine`；
-- GitLab 查询使用 `toolkit resource gitlab references/query.md`。
+- GitLab 查询使用 `toolkit skill gitlab query`。
 
 如果 `glab` 不可用，先确认目标 API host 和可用认证，再使用 GitLab API GET；不要假定旧的 `GITLAB_API_URL` / `GITLAB_PERSONAL_ACCESS_TOKEN` 环境变量仍存在。不要为获取 token 打印完整配置文件或环境。
 

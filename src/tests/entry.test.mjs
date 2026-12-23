@@ -139,15 +139,18 @@ test('comment guidance preserves approval boundaries and does not claim a publis
   assert.deepEqual(tool.definition.requires, []);
   const body = text('src/tools/gitlab/references/comment.md');
   for (const boundary of [
-    'toolkit resource gitlab references/query.md', 'toolkit resource mr references/review.md',
+    'toolkit resource gitlab references/query.md', 'toolkit skill mr review',
     '完整 discussion ID', '可见范围', '完整精确正文',
     '重新展示并取得批准', 'quick actions', '不自动重试', '不提供服务端幂等键',
   ]) assert(body.includes(boundary), boundary);
   assert(!body.includes('toolkit run gitlab publish'));
   for (const file of ['src/tools/development/SKILL.md','src/tools/api-test/SKILL.md','src/tools/mr/references/comments.md']) {
     const caller = text(file);
-    assert(caller.includes('toolkit resource gitlab references/comment.md'), file);
+    assert(caller.includes('toolkit skill gitlab comment'), file);
     assert(caller.includes('同意发布'), file);
+  }
+  for (const file of ['src/tools/development/SKILL.md','src/tools/api-test/SKILL.md']) {
+    assert(text(file).includes('复用本轮已有的明确发布批准'), file);
   }
 });
 
