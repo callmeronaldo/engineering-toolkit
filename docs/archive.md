@@ -156,58 +156,13 @@ Source 不依赖返回值，索引和统计使用该返回值计数。
 
 ## 6. 持久化数据契约（Activity Archive v1）
 
-每行一个 UTF-8 JSON 对象，Activity 在前，唯一 Manifest 在最后。
-空来源也必须有 Manifest。允许读取时跳过空白行，不允许终态后再出现记录。
-写入器在写入前按本节校验每条 Activity；非法记录不得写出成功。
+持久化格式以 [Activity Archive v1](../src/tools/personal-work/references/activity-archive.md) 为唯一契约，涵盖 Activity/Manifest 字段、身份与 revision 公式、DingTalk 约束及外部生产者要求。本文只保留归档与索引的设计约束：
 
-| Activity 字段 | 类型 | 语义 |
-| --- | --- | --- |
-| schema_version | 1 | 格式版本 |
-| kind | activity | 记录类别 |
-| source | string | 小写字母开头、字母数字连字符，最多 80 字符；index 保留 |
-| source_instance_id | string | 稳定来源实例别名 |
-| entity_type | string | 来源内部实体类型 |
-| entity_id | string | 来源实例及类型内稳定标识 |
-| activity_id | string | 身份摘要 |
-| revision | string | 内容摘要 |
-| project_ref | string / integer / null | 来源内部项目引用，未知为 null |
-| actor_id | string / integer / null | 来源内部参与者引用，未知为 null |
-| occurred_at | string / number / null | 来源时间，保留原格式；未知为 null |
-| refs | string[] | 来源明确提供的引用 |
-| payload | object | 来源特有结构化内容 |
-| omissions | string[] | 明确省略的字段及原因 |
-
-身份公式：activity_id = digest([source, source_instance_id, entity_type,
-entity_id])。revision = digest(除 revision 外的整个记录)。
-digest 为 SHA-256 十六进制，递归按 JavaScript 字符串排序对象键，
-保留数组顺序，再以 JSON.stringify 序列化 UTF-8 内容。
-外部生产者必须产生相同序列化结果，不能直接对任意原始 JSON 文本哈希。
-
-同一实体内容变化保持 activity_id，产生新 revision；完全重复的身份与版本
-只保留一次。项目、人员、实体 ID 不跨来源自动等同。null 表示未知或不可用；
-空数组表示没有已记录的元素；主动省略文本需通过 omissions 说明。
-文本授权变化也可能产生新 revision，不代表业务实体实际发生变更。
-通用时间字段兼容现有来源，不保证统一时区或单位；DingTalk 另有严格约束。
-不使用时间字段作为身份或默认采集过滤条件。
-
-| Manifest 字段 | 类型 | 语义 |
-| --- | --- | --- |
-| schema_version / kind | 1 / manifest | 格式及类别 |
-| source / source_instance_id | string | 源归档使用来源标识（不含 index）与来源实例；索引使用 index 和顶层 instance |
-| scope | object | 本次声明的来源范围或索引统计 |
-| complete | boolean | 无已知失败，等价于 errors 为空 |
-| records | nonnegative integer | 实际写入的唯一版本数 |
-| exact_duplicates | nonnegative integer | 跳过的完全重复记录数 |
-| errors | object[] | code 及可选 locator，私有诊断 |
-| limitations | string[] | 已知覆盖限制，不等于执行失败 |
-| credential_filter | string | 凭据过滤声明，不代表可披露 |
-
-complete 不证明历史客观完整、内容真实或数据可外发。
-Activity.source 不得为 index；Manifest.source 可为来源标识或 index。
-源归档只能包含一个 source + instance；Manifest 数量须与实际记录一致。
-DingTalk 详细字段、复合消息 ID、回复引用及会话范围遵循
-[Activity Archive v1](../src/tools/personal-work/references/activity-archive.md)。
-其他外部来源遵循通用契约，不自动获得来源专属校验。
+- 每行一个 UTF-8 JSON 对象，Activity 在前、唯一 Manifest 在最后；空来源也写出 Manifest，终态后不得再出现记录。
+- 同一实体内容变化保持 activity_id，产生新 revision；完全重复的身份与版本只保留一次，项目、人员与实体 ID 不跨来源自动等同。
+- `complete` 只表示无已知失败，不证明历史客观完整、内容真实或数据可外发。
+- `Activity.source` 不得为 `index`；源归档只能包含一个 `source + instance`，Manifest 数量须与实际记录一致；索引 Manifest 使用 `index` 与顶层 `instance`。
+- Manifest 的 `scope` 承载本次声明的来源范围或索引统计；其他外部来源遵循通用契约，不自动获得来源专属校验。
 
 ## 7. 来源范围与映射
 

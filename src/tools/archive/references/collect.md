@@ -1,6 +1,6 @@
 # 统一采集
 
-Archive 只执行确定性采集与归档，不调用 LLM。
+Archive 只执行确定性采集与归档，不调用 LLM。多来源或完整全历史归档默认使用本入口；单来源分片或兼容流程使用 personal-work 的 history 入口及各来源独立动作，两者共用同一归档契约。
 
 配置文件示例（身份、路径、项目均为虚构）：
 
@@ -21,7 +21,7 @@ id 在配置内唯一，只允许字母、数字、下划线和连字符，以�
 是稳定来源实例别名，不同服务或身份空间不得共用同一别名。内置来源配置
 沿用已有动作，未知字段和错误类型直接拒绝；includeText 默认关闭，Pi 的
 includeToolText 默认关闭，文本访问须明确授权。
-file 接收已完成的 Activity Archive v1 源归档，不读取原始聊天缓存，不执行采集代码。
+file 接收已完成的 Activity Archive v1 源归档，不读取原始聊天缓存，不执行采集代码；字段、revision 公式和 manifest 约束以 `toolkit resource personal-work references/activity-archive.md` 为唯一契约。
 配置及归档均放在获准的私有目录。Redmine 使用已配置的 REDMINE_BASE_URL，
 GitLab 使用指定 host 和已有 glab 认证。
 

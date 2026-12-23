@@ -11,4 +11,4 @@ description: 查询 GitLab 项目、MR、Issue、提交和流水线，或起草�
 
 获取指引不授权写入；查询、评论和 MR 审阅的权限边界分别适用。
 
-全历史归档使用 `toolkit info gitlab history-export`，明确项目、身份、主机及本地输出范围，按 local-write 预览确认后执行。
+全历史归档优先使用 `archive` 统一入口；单来源或分片时使用 `toolkit info gitlab history-export`，明确项目、身份、主机及本地输出范围，按 local-write 预览确认后执行。

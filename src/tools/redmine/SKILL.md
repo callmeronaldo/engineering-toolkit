@@ -52,7 +52,7 @@ toolkit run redmine read --input query.json --cwd <工作目录>
 
 核对外层 `ok`、退出码、`complete` 及 `data` 或 `stdout`。期间证据另查 `data.coverage.complete`、`limitations` 和 `errors`，不能把部分结果、空结果或单页当作全集。失败时说明缺口，不据此补录工时。
 
-全历史采集使用 `toolkit info redmine create.activity-archive`，不限制日期，包含可见历史转派及非私密 Journal；仅按明确授权项目和身份执行。具体归档流程见 personal-work 的 history 入口。
+全历史采集优先使用 `archive` 统一入口；单来源或分片时使用 `toolkit info redmine create.activity-archive`，不限制日期，包含可见历史转派及非私密 Journal；仅按明确授权项目和身份执行。具体单来源流程见 personal-work 的 history 入口。
 
 ## 写入边界
 
