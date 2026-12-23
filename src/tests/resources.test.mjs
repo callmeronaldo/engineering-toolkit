@@ -160,4 +160,8 @@ test('generic review, test-plan and work-summary guidance do not hard-code proje
   const summary=guide('src/tools/personal-work/references/summary.md');
   assert(!/ExampleApp|Example Support|ExampleCorp/.test(summary));
   assert(summary.includes('分类规则不明时标记待确认'));
+  assert(!summary.startsWith('---'));
+  assert(!summary.includes('GET <REDMINE_BASE_URL>'));
+  assert(summary.includes('toolkit run redmine read'));
+  assert(summary.includes('classificationId'));
 });
