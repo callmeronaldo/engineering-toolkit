@@ -21,6 +21,7 @@ test('all 11 portable snapshots have declared local references and no copied pri
       assert.equal(resource,`references/${entry}.md`,`${id} ${entry}`);
     }
     assert.match(skill,new RegExp(`^name: ${id}$`,'m'));
+    for(const key of ['domain','kind','template-version']) assert.match(skill,new RegExp(`^  ${key}: \\S`,'m'),`${id}: metadata ${key}`);
     assert(!fs.existsSync(path.join(tool.root,`example-app-${id}`)));
     assert(tool.definition.resources.every(resource=>!resource.startsWith('example-app-')));
     for(const action of Object.values(tool.definition.actions)) {

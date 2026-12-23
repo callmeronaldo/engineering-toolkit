@@ -167,7 +167,7 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 
 普通成功：`{"ok":true,"data":...}`；CLI 错误：`{"ok":false,"error":{"code":...,"message":...,"details":...}}`。
 
-动作结果额外包含 `exitCode`、`signal`、`status`、`stderr`、`complete`、`truncated` 和 `outcome`。保留动作原始退出码；例如 compare-refs 的退出码 1 表示 `ok:true, status:"different"`，不是“比较失败”。CLI 自身校验/状态错误退出 2。JSON 动作失败时仍尽量保留有效的结构化输出（例如脚本 `error.partial`）于 `data`，但外层 `ok/complete` 仍为 false；非法 JSON/UTF-8 不能作为成功结果。
+动作结果额外包含 `exitCode`、`signal`、`status`、`stderr`、`complete`、`truncated` 和 `outcome`。保留动作原始退出码；例如 compare-refs 的退出码 1 表示 `ok:true, status:"different"`，不是“比较失败”。CLI 自身校验/状态错误退出 2。动作声明的退出码 2（如归档 partial）与 CLI 错误都可能返回 2，必须按 JSON 区分：partial 为 `ok:true`、`status:"partial"`，并查看 `data.complete`；CLI 错误为 `ok:false`。JSON 动作失败时仍尽量保留有效的结构化输出（例如脚本 `error.partial`）于 `data`，但外层 `ok/complete` 仍为 false；非法 JSON/UTF-8 不能作为成功结果。
 
 - `ok` / `complete` 只表示声明的退出与输出协议完成，不等于全量取数、真实业务终态或数据一致。
 - 需要核对脚本自身的覆盖字段、分页限制和实际目标数据。合法空结果不等于权限失败。

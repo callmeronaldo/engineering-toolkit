@@ -1,6 +1,10 @@
 ---
 name: redmine
 description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡检失败提 Bug、分析工单、起草回复和复测请求、编写 Wiki 测试方案。支持查询必填字段、版本、用户和附件，管理工单与工时。默认只读或起草，写入须核实目标和授权。
+metadata:
+  domain: engineering
+  kind: tool-adapter
+  template-version: "1"
 ---
 
 # Redmine 工单与工时管理

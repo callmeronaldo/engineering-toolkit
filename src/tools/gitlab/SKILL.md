@@ -1,6 +1,10 @@
 ---
 name: gitlab
 description: 查询 GitLab 项目、MR、Issue、提交和流水线，或起草普通评论及已有讨论的回复；发布前须审核目标和正文并明确批准。
+metadata:
+  domain: engineering
+  kind: tool-adapter
+  template-version: "1"
 ---
 
 # GitLab 操作

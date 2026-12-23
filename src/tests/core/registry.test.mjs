@@ -75,3 +75,16 @@ test('shared dependency DAGs resolve once per view; cycles and name conflicts fa
   assert(conflict.diagnostics.some(item=>item.code==='CONFLICT'));
   assert.throws(()=>findTool(conflict,'node-19'),error=>error.code==='CONFLICT');
 });
+
+test('reserved CLI commands including doctor cannot be module IDs', t => {
+  const parent = path.join(projectRoot, '.local/tests'); fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
+  const root = fs.mkdtempSync(path.join(parent, 'reserved-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const id of ['doctor', 'run', 'help']) {
+    const folder = path.join(root, id); fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'tool.json'), JSON.stringify({
+      version: 1, id, description: 'fixture', skill: null, resources: ['README.md'], requires: [], manualOnly: false, actions: {}
+    }));
+    fs.writeFileSync(path.join(folder, 'README.md'), 'fixture');
+    assert.throws(() => loadTool(folder), error => error.code === 'INVALID', id);
+  }
+});

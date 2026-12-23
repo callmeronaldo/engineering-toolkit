@@ -1,6 +1,10 @@
 ---
 name: mr
 description: 审阅远端 MR、核实已有审查意见，以及按明确请求编写 MR 描述。只分析不自动修改；发布评论或更新描述须明确批准。
+metadata:
+  domain: engineering
+  kind: workflow
+  template-version: "1"
 ---
 
 # MR 操作

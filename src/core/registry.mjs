@@ -4,7 +4,7 @@ import { check, keys, object, readJson, inside, treeDigest, executable } from '.
 import { builtinRenames, cppMergedIds, redmineMergedIds, groupedIds, externalizedIds, externalGuideNotice } from './names.mjs';
 
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const reserved = new Set(['help', 'init', 'list', 'info', 'skill', 'resources', 'resource', 'run', 'validate', 'add', 'enable', 'disable', 'remove', 'migrate-names']);
+const reserved = new Set(['help', 'init', 'list', 'info', 'skill', 'resources', 'resource', 'run', 'doctor', 'validate', 'add', 'enable', 'disable', 'remove', 'migrate-names']);
 const stringList = value => Array.isArray(value) && value.every(item => typeof item === 'string' && item.length > 0) && new Set(value).size === value.length;
 export function loadTool(directory) {
   check(fs.lstatSync(directory).isDirectory(), 'PATH', 'Tool root must be a regular directory, not a symlink');

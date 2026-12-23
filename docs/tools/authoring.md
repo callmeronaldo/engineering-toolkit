@@ -16,7 +16,7 @@ my-tool/
 | 字段 | 契约 |
 | --- | --- |
 | `version` | 固定为 1；未知版本拒绝 |
-| `id` | 唯一调用名称，最多 64 字符的小写 kebab-case；不可使用管理动词，不自动增加前缀 |
+| `id` | 唯一调用名称，最多 64 字符的小写 kebab-case；不可使用保留命令名（`help`、`init`、`list`、`info`、`skill`、`resources`、`resource`、`run`、`doctor`、`validate`、`add`、`enable`、`disable`、`remove`、`migrate-names`），不自动增加前缀 |
 | `title` | 可选显示名，非空单行且不超过 80 字符；建议使用简洁英文，省略时显示 ID |
 | `description` | 用途与选择条件，建议使用简洁英文，不混入凭据或业务数据 |
 | `skill` | 相对于本模块的文件路径；没有 Skill 则为 null |

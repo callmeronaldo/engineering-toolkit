@@ -1,6 +1,10 @@
 ---
 name: personal-work
 description: 按用户指定的来源、身份和时间收集个人工作证据，用于核对工时或整理工作总结；工时登记须批准明细。
+metadata:
+  domain: engineering
+  kind: workflow
+  template-version: "1"
 ---
 
 # 个人工作信息

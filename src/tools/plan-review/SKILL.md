@@ -1,6 +1,10 @@
 ---
 name: plan-review
 description: 对实现、重构、迁移、数据库变更及 agent 执行方案进行证据化评审，判断方案能否落地，并补齐修改对象、依赖顺序、验证方法、回滚和停止条件。用户要求评审方案、检查实施计划或询问改动是否可行时使用。
+metadata:
+  domain: engineering
+  kind: review-writer
+  template-version: "1"
 ---
 
 # 方案可行性审查

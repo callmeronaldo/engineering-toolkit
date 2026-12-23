@@ -1,6 +1,10 @@
 ---
 name: archive
 description: 从明确授权的来源采集历史活动，归档、校验、去重和结构归类。无日期截断，不调用模型，不执行配置中的任意程序。
+metadata:
+  domain: engineering
+  kind: tool-adapter
+  template-version: "1"
 ---
 
 # 活动归档
