@@ -1138,3 +1138,32 @@ test('Redmine update and reply send only approved changes and verify the 204 wri
   const rejected=await confirm('create',reply,replyPlan);
   assert.equal(rejected.ok,false);assert(!JSON.stringify(rejected).includes('private server error'));assert.equal(writes.length,6);
 });
+
+test('info and doctor include dependencies from action variants', t => {
+  const s = setup(t);
+  const plugin = s.plugin('variants', { actions: {
+    probe: {
+      description: 'probe', program: 'node', script: 'script.mjs', args: [], parameters: {},
+      effect: 'read', output: 'json', exitCodes: { '0': 'ok' }, commands: [],
+      environment: ['BASE_KEY'], timeoutMs: 10000,
+      variants: {
+        one: { args: [], parameters: {}, environment: ['VARIANT_KEY'] },
+        two: { args: [], parameters: {} }
+      }
+    }
+  } });
+  s.register(plugin);
+  const env = { ...s.env, BASE_KEY: '', VARIANT_KEY: '' };
+  const sorted = value => [...value].sort();
+  const base = s.invoke(['doctor', 'variants', 'probe'], { env });
+  assert.equal(base.status, 1);
+  assert.deepEqual(sorted(base.data.tools[0].missing.probe), ['environment:BASE_KEY', 'environment:VARIANT_KEY']);
+  const variant = s.invoke(['doctor', 'variants', 'probe.one'], { env });
+  assert.deepEqual(variant.data.tools[0].missing, { 'probe.one': ['environment:VARIANT_KEY'] });
+  const inherited = s.invoke(['doctor', 'variants', 'probe.two'], { env });
+  assert.deepEqual(inherited.data.tools[0].missing, { 'probe.two': ['environment:BASE_KEY'] });
+  const index = s.invoke(['info', 'variants'], { env });
+  assert.deepEqual(sorted(index.data.dependencies.probe), ['environment:BASE_KEY', 'environment:VARIANT_KEY']);
+  const selected = s.invoke(['info', 'variants', 'probe'], { env });
+  assert.deepEqual(sorted(selected.data.dependencies.probe), ['environment:BASE_KEY', 'environment:VARIANT_KEY']);
+});
