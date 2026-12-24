@@ -36,6 +36,7 @@ test('Pi exposes the entry and proxy extension, and the entry covers every bundl
   assert(entry.includes('不提供旧模块名称的兼容承诺'));
   assert(entry.includes('不虚构动作'));
   assert(entry.includes('manualOnly'));
+  assert(entry.includes('已获得调用约定后'));
   assert(entry.includes('--state'));
 });
 

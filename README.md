@@ -91,4 +91,4 @@ node --test 'src/tests/**/*.test.mjs'
 
 ## 全历史个人研发活动采集
 
-长期全历史活动归档与索引默认使用 `toolkit skill archive` 的统一入口，通过 `toolkit run archive collect` 执行；单来源分片或兼容流程仍可使用 `personal-work history`（Redmine 使用 `create` 的 `activity-archive` 资源，GitLab、Pi 使用各自的归档动作）。两种入口共用同一 Activity Archive v1 契约与索引规则。DingTalk 由本机独立采集器按标准契约生成归档，仅通过通用索引校验合并，Toolkit 不负责其数据采集。采集不调用模型，不按近期筛选，输出保留覆盖限制和失败报告。
+长期全历史活动归档与索引默认使用 `toolkit skill archive` 的统一入口，通过 `toolkit run archive collect` 执行；`archive` 不可用或需要单来源分片/兼容流程时仍可使用 `personal-work history`（Redmine 使用 `create` 的 `activity-archive` 资源，GitLab、Pi 使用各自的归档动作）。两种入口共用同一 Activity Archive v1 契约与索引规则。DingTalk 由本机独立采集器按标准契约生成归档，仅通过通用索引校验合并，Toolkit 不负责其数据采集。采集不调用模型，不按近期筛选，输出保留覆盖限制和失败报告。

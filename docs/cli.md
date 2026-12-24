@@ -76,7 +76,7 @@ pi --no-skills --no-extensions \
 - `info ID [--json]`：默认以英文文本展示工具描述、子入口、动作索引（描述、效果、输出和可选资源名）、依赖、来源和当前摘要；`--json` 返回相同索引。未登记或禁用时仍可查看元数据。
 - `info ID --full [--json]`：返回当前完整 `definition`，供审计、调试和完整契约核对；与动作选择互斥。
 - `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine read.issue` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码；需要完整定义时用 `info ID --full`。
-- `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`；补充或直接读取已声明资料用 `toolkit resource git references/commit.md`，正文已附时不重复取。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
+- `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`；已获得调用约定后，补充或直接读取已声明资料用 `toolkit resource git references/commit.md`，正文已附时不重复取；需要完整调用约定时先取 `toolkit skill <id> [entry]`。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
 - `resources ID`：列出显式声明的资源。
 - `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。资源列表和 JSON 的 `path` 只返回规范路径。
 

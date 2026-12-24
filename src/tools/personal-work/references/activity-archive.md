@@ -105,6 +105,6 @@ scope.conversationIds 是非空、无重复的已授权会话 ID 字符串数组
 
 ## 使用与验证
 
-本机采集器输出标准归档后，多来源或完整归档优先使用 `toolkit skill archive` 的统一入口；只需校验或合并已有归档时使用 toolkit info personal-work history-index。输入 config 指向已审核的 JSON（instance 与 archives 绝对路径数组），output 指向工作树外的新文件；按 local-write 预览确认执行。索引不提供钉钉采集入口，不读取原始导出或客户端数据。
+本机采集器输出标准归档后，archive 可用时多来源或完整归档优先使用 `toolkit skill archive` 的统一入口；只需校验或合并已有归档，或 archive 不可用时使用 toolkit info personal-work history-index。输入 config 指向已审核的 JSON（instance 与 archives 绝对路径数组），output 指向工作树外的新文件；按 local-write 预览确认执行。索引不提供钉钉采集入口，不读取原始导出或客户端数据。
 
 索引拒绝结构、摘要、来源、计数、重复或范围不一致的整份源归档；保留原件便于修复。合法但报告失败的源保留有效记录，索引标记不完整。索引末尾保留各源 manifest 的范围、计数、失败和限制，以及输入规范化换行的 SHA-256，供覆盖核对。原始归档是下一次合并的输入，索引是分析产物。任何 LLM 分类前先审阅索引覆盖报告。
