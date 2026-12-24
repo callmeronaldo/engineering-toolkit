@@ -1,6 +1,10 @@
 ---
 name: code
 description: 编写和检查 C/C++、审查代码变更、按明确请求理解源码。只审查或理解不自动修改代码。
+metadata:
+  domain: engineering
+  kind: workflow
+  template-version: "1"
 ---
 
 # 代码操作

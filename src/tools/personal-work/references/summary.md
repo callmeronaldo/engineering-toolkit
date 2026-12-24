@@ -1,14 +1,4 @@
----
-name: work-summary
-description: 基于 Redmine 活动、工时、GitLab MR 和本地 Git 统计生成季度/月度总结、自评和关联工单链接。用户要求期间工作总结、研发与支持成果汇总，或核对总结中的代码量和支持工时口径时使用。单独查询 MR、工单活动或工时使用对应查询工具；逐日工时核对与补录使用 personal-work 的 timesheet 子入口。
-compatibility: 需要 Node.js、Git、read 和 bash。通过 redmine 模块访问 Redmine；GitLab 只读访问遵循 gitlab 查询资料的 glab 连接与认证约定。主线合入统计需要可核对的合入事件和本地 Git 快照。
-metadata:
-  domain: engineering
-  kind: review-writer
-  template-version: "1"
----
-
-# Redmine 季度总结
+# 月度与季度工作总结
 
 ## 目标
 
@@ -53,7 +43,7 @@ metadata:
 当需要访问 Redmine 或 GitLab 时，先使用以下 Skill：
 
 - Redmine 查询使用 `toolkit skill redmine`；
-- GitLab 查询使用 `toolkit resource gitlab references/query.md`。
+- GitLab 查询使用 `toolkit skill gitlab query`。
 
 如果 `glab` 不可用，先确认目标 API host 和可用认证，再使用 GitLab API GET；不要假定旧的 `GITLAB_API_URL` / `GITLAB_PERSONAL_ACCESS_TOKEN` 环境变量仍存在。不要为获取 token 打印完整配置文件或环境。
 
@@ -76,7 +66,7 @@ metadata:
 toolkit run redmine read --input activity-query.json
 ```
 
-Redmine 资料通过 `toolkit resource redmine <相对路径>` 获取，不假定全局 Skill 目录。
+Redmine 共同约束通过 `toolkit skill redmine` 获取；补充专项资料用 `toolkit resource redmine <相对路径>`，不假定全局 Skill 目录。
 
 按指定时区的本地日期自动过滤活动，含首尾两天，保留原始时间。分页或详情校验失败时标明缺口。它只查询当前指派且有权限可见的工单，转派后的历史可能遗漏；结合其他已授权来源，空结果不能说明没有活动。
 
@@ -105,20 +95,14 @@ Redmine 资料通过 `toolkit resource redmine <相对路径>` 获取，不假�
 
 ### 4. 收集 issue 详情
 
-对 activity 和 time entries 涉及的 issue 去重后，读取 issue 详情：
-
-```text
-GET <REDMINE_BASE_URL>/issues/<issue_id>.json
-```
-
-重点保留：
+对 activity 和 time entries 涉及的 issue 去重后，使用 `toolkit run redmine read` 读取工单详情，输入 `{"resource":"issue","issueId":<编号>}`；不直接请求原始 API。重点核对：
 
 - tracker
 - status
 - subject
 - project
 - assigned_to
-- custom fields（如分支、Data、实际完成日期等）
+- 自定义字段的名称和填写状态（`[set]` / `[empty]`）；仅对分类字段按 redmine 的 `issue-writes` 指引使用 `classificationId` 读取短标签。其他字段的具体值不通过原始 API 读取；需要时请用户提供脱敏值或另行评估受控动作。
 
 ### 5. 统计当期合入主线量
 

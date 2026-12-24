@@ -179,3 +179,13 @@ test('archive CLI binds selected source module digests', async t => {
   assert.match(changed.stdout, /CONFIRMATION/);
   assert(!fs.existsSync(output));
 });
+
+test('archive guidance names the unified entry as default and keeps one contract source', () => {
+  const read = file => fs.readFileSync(path.join(projectRoot, file), 'utf8');
+  assert.match(read('src/skills/engineering-toolkit/SKILL.md'), /长期全历史活动归档与索引用 `archive`（默认统一入口）/);
+  assert.match(read('src/tools/archive/SKILL.md'), /多来源或完整全历史归档默认使用本入口/);
+  assert.match(read('src/tools/archive/references/collect.md'), /toolkit resource personal-work references\/activity-archive\.md/);
+  assert.match(read('src/tools/archive/references/collect.md'), /未启用时直接阅读该文件/);
+  assert.match(read('src/tools/personal-work/references/history.md'), /完整多来源归档优先使用 `toolkit skill archive`/);
+  assert.match(read('docs/archive.md'), /以 \[Activity Archive v1\]\(.*activity-archive\.md\) 为唯一契约/);
+});

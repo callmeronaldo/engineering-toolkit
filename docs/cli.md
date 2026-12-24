@@ -47,7 +47,7 @@ Pi 安装包不保证将 `bin` 放入模型执行命令的 PATH。加载 `src/sk
 
 交互或 RPC 用户选择代理时，扩展通过 `toolkit skill <id> [子入口] --json` 再次校验，子入口同时加载父模块和对应资料，按 Pi 的 Skill 消息格式发送指引，并将用户请求放在指引之外。Pi 交互界面可显示和展开 `[skill]`；模型收到的仍是文本指引，不会因此多出一个模型工具或 `read` 调用。消息的 `location` 是临时代理文件，不是真实指引副本；实际模块和资料路径以指引内的 toolkit 调用约定为准。该消息格式依赖 Pi 的 Skill 解析约定；若模块正文包含会打断消息边界的独立 `</skill>` 行，扩展会停止并提示直接使用 `toolkit skill`，不发送不完整的指引。
 
-用户已明确任务和权限时，Agent 直接开展授权范围内的工作；任务不明确且入口没有默认任务时应询问关键信息。显式选择工时子入口可按其指引启动默认收集；选中不授权写入，后续动作仍走 CLI 的预览和批准流程。扩展注入的消息不由此入口代为展开。停用及外部源码变化在下次选择时生效；已注册内置代理会读取当前指引。新增、移除代理或更新注册信息时通过 `/reload` 刷新列表。CLI 请求限时 30 秒、输出限 8 MiB，超限停止且不加载部分指引。扩展不注册模型工具，不是 OS 沙箱；异常强制退出可能留下私有临时代理目录，确认不再被会话使用后可手动清理。
+用户已明确任务和权限时，Agent 直接开展授权范围内的工作；任务不明确且入口没有默认任务时应询问关键信息。显式选择工时子入口可按其指引启动授权范围内的只读收集；选中不授权写入，后续动作仍走 CLI 的预览和批准流程。扩展注入的消息不由此入口代为展开。停用及外部源码变化在下次选择时生效；已注册内置代理会读取当前指引。新增、移除代理或更新注册信息时通过 `/reload` 刷新列表。CLI 请求限时 30 秒、输出限 8 MiB，超限停止且不加载部分指引。扩展不注册模型工具，不是 OS 沙箱；异常强制退出可能留下私有临时代理目录，确认不再被会话使用后可手动清理。
 
 例如，在 Pi 中输入 `/skill:toolkit-mr 分析当前分支 MR 的未解决评论，结合代码核实并给出修改建议，不修改代码或发布回复`，即可直接完成只读核实，不在读评论和追踪代码之间另行审批。
 
@@ -76,7 +76,7 @@ pi --no-skills --no-extensions \
 - `info ID [--json]`：默认以英文文本展示工具描述、子入口、动作索引（描述、效果、输出和可选资源名）、依赖、来源和当前摘要；`--json` 返回相同索引。未登记或禁用时仍可查看元数据。
 - `info ID --full [--json]`：返回当前完整 `definition`，供审计、调试和完整契约核对；与动作选择互斥。
 - `info ID ACTION [ACTION ...] [--json]`：如 `toolkit info redmine read.issue` 或 `toolkit info gitlab mr-collect mr-snapshot`。一次查询同一模块的指定动作，按首次出现顺序去重，不执行。JSON 保留模块状态、来源和整个模块的摘要；`actions`、`definition.actions` 和 `dependencies` 只含所选动作，`definition` 仅含格式版本和动作，不是完整 manifest。任一动作未知则整次查询报 `ACTION`，不返回部分契约或回退到全量输出。审核或启用模块时仍须检查完整定义与源码；需要完整定义时用 `info ID --full`。
-- `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`。若已加载父模块，只补读 `toolkit resource git references/commit.md`；正文已附时不重复取。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
+- `skill ID [ENTRY] [--json]`：返回父模块指引，指定子入口时附加其资料，不执行任务。已知任务直接用 `toolkit skill git commit`，不必先查 `toolkit skill git`；已获得调用约定后，补充或直接读取已声明资料用 `toolkit resource git references/commit.md`，正文已附时不重复取；需要完整调用约定时先取 `toolkit skill <id> [entry]`。JSON 包含 `id/title`、所选 `entry`、正文、基准目录、绝对 `toolkitPath`、当前 `stateFile`、资源列表及 `manualOnly`；未知或已移除的子入口会报错。
 - `resources ID`：列出显式声明的资源。
 - `resource ID PATH [--json]`：读取声明资源；可用完整资源名，或相对于 Skill 目录的名称。不允许路径穿越或符号链接。资源列表和 JSON 的 `path` 只返回规范路径。
 
@@ -167,7 +167,7 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 
 普通成功：`{"ok":true,"data":...}`；CLI 错误：`{"ok":false,"error":{"code":...,"message":...,"details":...}}`。
 
-动作结果额外包含 `exitCode`、`signal`、`status`、`stderr`、`complete`、`truncated` 和 `outcome`。保留动作原始退出码；例如 compare-refs 的退出码 1 表示 `ok:true, status:"different"`，不是“比较失败”。CLI 自身校验/状态错误退出 2。JSON 动作失败时仍尽量保留有效的结构化输出（例如脚本 `error.partial`）于 `data`，但外层 `ok/complete` 仍为 false；非法 JSON/UTF-8 不能作为成功结果。
+动作结果额外包含 `exitCode`、`signal`、`status`、`stderr`、`complete`、`truncated` 和 `outcome`。保留动作原始退出码；例如 compare-refs 的退出码 1 表示 `ok:true, status:"different"`，不是“比较失败”。CLI 自身校验/状态错误退出 2。动作声明的退出码 2（如归档 partial）与 CLI 错误都可能返回 2，必须按 JSON 区分：partial 为 `ok:true`、`status:"partial"`，并查看 `data.complete`；CLI 错误为 `ok:false`。JSON 动作失败时仍尽量保留有效的结构化输出（例如脚本 `error.partial`）于 `data`，但外层 `ok/complete` 仍为 false；非法 JSON/UTF-8 不能作为成功结果。
 
 - `ok` / `complete` 只表示声明的退出与输出协议完成，不等于全量取数、真实业务终态或数据一致。
 - 需要核对脚本自身的覆盖字段、分页限制和实际目标数据。合法空结果不等于权限失败。

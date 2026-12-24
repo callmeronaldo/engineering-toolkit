@@ -1,6 +1,10 @@
 ---
 name: git
 description: 分析和整理 Git 提交，或执行经授权的双阶段变基与冲突解决审阅。仅要求提交说明不提交；变基不自动推送。
+metadata:
+  domain: engineering
+  kind: workflow
+  template-version: "1"
 ---
 
 # Git 操作

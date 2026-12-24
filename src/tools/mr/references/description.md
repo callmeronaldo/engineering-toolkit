@@ -56,7 +56,7 @@ toolkit run mr compare-refs --input compare.json --cwd <仓库>
 
 ## 3. 定位 MR 并固定证据
 
-查询阶段使用 `toolkit resource gitlab references/query.md`，遵守其中的 host、认证、分页与脱敏要求；查询流程仅承担只读查询，写入由本文第 6 步单独约束。
+查询阶段使用 `toolkit skill gitlab query`，遵守其中的 host、认证、分页与脱敏要求；查询流程仅承担只读查询，写入由本文第 6 步单独约束。
 
 1. 用户给定 MR IID 时读取并核对该 MR；否则按明确的项目和源分支查找 opened MR。多个匹配时让用户选择，无匹配时停止，不创建 MR。
 2. 如涉及 fork，核对 MR 的 `source_project_id` 与 `source_branch` 是否对应所选远端；不能用目标项目的同名分支代替。

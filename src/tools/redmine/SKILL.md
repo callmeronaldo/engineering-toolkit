@@ -1,6 +1,10 @@
 ---
 name: redmine
 description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡检失败提 Bug、分析工单、起草回复和复测请求、编写 Wiki 测试方案。支持查询必填字段、版本、用户和附件，管理工单与工时。默认只读或起草，写入须核实目标和授权。
+metadata:
+  domain: engineering
+  kind: tool-adapter
+  template-version: "1"
 ---
 
 # Redmine 工单与工时管理
@@ -22,7 +26,7 @@ description: 在 Redmine 创建开发或测试任务、根据现场反馈或巡�
 
 ## 基础操作
 
-只有四个动作。用输入 JSON 的 `resource` 选择对象。按入口要求使用同一套件绝对路径和状态文件，不直接调用内部脚本。
+只有四个动作。用输入 JSON 的 `resource` 选择对象。按入口要求使用同一套件绝对路径和状态文件，不直接调用内部脚本。只读动作必需 `REDMINE_BASE_URL`；`REDMINE_API_KEY` 在客户端存在时发送，公开读取可按需提供。写入、下载和 `issue-fields` 需要认证，声明 `REDMINE_API_KEY` 为必需环境变量，缺失时在执行前停止。
 
 | 动作 | 资源 | 效果 |
 | --- | --- | --- |
@@ -52,7 +56,7 @@ toolkit run redmine read --input query.json --cwd <工作目录>
 
 核对外层 `ok`、退出码、`complete` 及 `data` 或 `stdout`。期间证据另查 `data.coverage.complete`、`limitations` 和 `errors`，不能把部分结果、空结果或单页当作全集。失败时说明缺口，不据此补录工时。
 
-全历史采集使用 `toolkit info redmine create.activity-archive`，不限制日期，包含可见历史转派及非私密 Journal；仅按明确授权项目和身份执行。具体归档流程见 personal-work 的 history 入口。
+全历史采集优先使用 `archive` 统一入口；单来源或分片时使用 `toolkit info redmine create.activity-archive`，不限制日期，包含可见历史转派及非私密 Journal；仅按明确授权项目和身份执行。具体单来源流程见 personal-work 的 history 入口。
 
 ## 写入边界
 

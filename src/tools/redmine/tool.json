@@ -283,7 +283,8 @@
             "activityId": {"type": "integer", "required": true, "flag": "--activity-id", "min": 1},
             "spentOn": {"type": "string", "required": true, "flag": "--spent-on"},
             "comments": {"type": "string", "required": true, "flag": "--comments"}
-          }
+          },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         },
         "attachment-file": {
           "args": ["attachment-download", "--no-cache"],
@@ -291,7 +292,8 @@
             "attachmentId": {"type": "integer", "required": true, "flag": "--attachment-id", "min": 1},
             "output": {"type": "string", "required": true, "flag": "--output"}
           },
-          "effect": "local-write"
+          "effect": "local-write",
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         },
         "issue-image-files": {
           "args": ["issue-images", "--no-cache"],
@@ -299,7 +301,8 @@
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
             "outputDir": {"type": "string", "required": true, "flag": "--output-dir"}
           },
-          "effect": "local-write"
+          "effect": "local-write",
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         },
         "activity-archive": {
           "args": ["activity-archive"],

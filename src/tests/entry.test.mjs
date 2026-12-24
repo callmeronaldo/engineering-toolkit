@@ -36,6 +36,7 @@ test('Pi exposes the entry and proxy extension, and the entry covers every bundl
   assert(entry.includes('不提供旧模块名称的兼容承诺'));
   assert(entry.includes('不虚构动作'));
   assert(entry.includes('manualOnly'));
+  assert(entry.includes('已获得调用约定后'));
   assert(entry.includes('--state'));
 });
 
@@ -139,15 +140,18 @@ test('comment guidance preserves approval boundaries and does not claim a publis
   assert.deepEqual(tool.definition.requires, []);
   const body = text('src/tools/gitlab/references/comment.md');
   for (const boundary of [
-    'toolkit resource gitlab references/query.md', 'toolkit resource mr references/review.md',
+    'toolkit resource gitlab references/query.md', 'toolkit skill mr review',
     '完整 discussion ID', '可见范围', '完整精确正文',
     '重新展示并取得批准', 'quick actions', '不自动重试', '不提供服务端幂等键',
   ]) assert(body.includes(boundary), boundary);
   assert(!body.includes('toolkit run gitlab publish'));
   for (const file of ['src/tools/development/SKILL.md','src/tools/api-test/SKILL.md','src/tools/mr/references/comments.md']) {
     const caller = text(file);
-    assert(caller.includes('toolkit resource gitlab references/comment.md'), file);
+    assert(caller.includes('toolkit skill gitlab comment'), file);
     assert(caller.includes('同意发布'), file);
+  }
+  for (const file of ['src/tools/development/SKILL.md','src/tools/api-test/SKILL.md']) {
+    assert(text(file).includes('复用本轮已有的明确发布批准'), file);
   }
 });
 
@@ -225,4 +229,23 @@ test('entry routing evaluation cases use existing module IDs', () => {
     assert(item?.expectations.length >= 2, `workflow evaluation ${id}`);
     assert(item.expectations.every(expectation => typeof expectation === 'string' && expectation.trim()));
   }
+});
+
+test('Redmine separates public reads from authenticated action dependencies', () => {
+  const tool = loadTool(path.join(projectRoot, 'src/tools/redmine'));
+  const { read, create, update, delete: remove } = tool.definition.actions;
+  assert.deepEqual(read.environment, ['REDMINE_BASE_URL']);
+  assert.deepEqual(read.variants['issue-fields'].environment, ['REDMINE_BASE_URL', 'REDMINE_API_KEY']);
+  for (const name of ['issue', 'issue-replies', 'projects', 'time-report']) {
+    assert.equal(Object.hasOwn(read.variants[name], 'environment'), false, `read.${name}`);
+  }
+  for (const [name, action] of Object.entries({ create, update, delete: remove })) {
+    assert.deepEqual(action.environment, ['REDMINE_BASE_URL'], name);
+    for (const [resource, variant] of Object.entries(action.variants)) {
+      assert.deepEqual(variant.environment, ['REDMINE_BASE_URL', 'REDMINE_API_KEY'], `${name}.${resource}`);
+    }
+  }
+  const guide = text('src/tools/redmine/SKILL.md');
+  assert.match(guide, /写入、下载和 `issue-fields` 需要认证/);
+  assert.match(guide, /缺失时在执行前停止/);
 });

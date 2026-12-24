@@ -99,6 +99,11 @@ function listText(data) {
   }
   return lines.join('\n') + '\n';
 }
+function dependenciesOf(action) {
+  if (!action.variants) return actionDependencies(action);
+  const contracts = Object.values(action.variants).map(variant => ({ ...action, ...variant }));
+  return [...new Set(contracts.flatMap(actionDependencies))];
+}
 function fullInfo(view, tool, selection = []) {
   const details = summary(view, tool);
   let definition = tool.definition;
@@ -107,7 +112,7 @@ function fullInfo(view, tool, selection = []) {
     const actions = Object.fromEntries(details.actions.map(name => [name, actionContract(definition, name)]));
     definition = { version: definition.version, actions };
   }
-  const dependencies = Object.fromEntries(details.actions.map(name => [name, actionDependencies(definition.actions[name])]));
+  const dependencies = Object.fromEntries(details.actions.map(name => [name, dependenciesOf(definition.actions[name])]));
   return { ...details, definition, dependencies };
 }
 function indexInfo(view, tool) {
@@ -118,7 +123,7 @@ function indexInfo(view, tool) {
     ...(action.variants ? { variants: Object.keys(action.variants) } : {}) }]));
   const index = { version: definition.version, actions,
     ...(definition.entries ? { entries: Object.fromEntries(Object.entries(definition.entries).map(([name, entry]) => [name, entry.title])) } : {}) };
-  const dependencies = Object.fromEntries(details.actions.map(name => [name, actionDependencies(definition.actions[name])]));
+  const dependencies = Object.fromEntries(details.actions.map(name => [name, dependenciesOf(definition.actions[name])]));
   return { ...details, definition: index, dependencies };
 }
 function infoText(data) {
