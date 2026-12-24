@@ -24,6 +24,8 @@ test('timesheet starts collection without requiring targets and preserves author
   assert.match(guide, /预览摘要不等于授权/);
   assert.match(entry, /用户排除来源或只查看指引时不得采集/);
   assert.match(entry, /授权按 timesheet 指引在统计期内只读收集列明的本人来源/);
+  assert.match(entry, /列明来源和统计期之外的访问仍需明确授权/);
+  assert.match(guide, /列明来源和统计期之外的访问仍需明确授权/);
   assert.match(guide, /不含仅选择父模块/);
   assert.match(guide, /已登记或目标项目明确提供的只读 `dingtalk` 能力/);
   assert.match(guide, /写入前必须用 `toolkit resource personal-work references\/timesheet\/registration.md`/);

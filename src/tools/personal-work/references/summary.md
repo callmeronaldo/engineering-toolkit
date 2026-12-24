@@ -102,7 +102,7 @@ Redmine 共同约束通过 `toolkit skill redmine` 获取；补充专项资料�
 - subject
 - project
 - assigned_to
-- 自定义字段的名称和填写状态（`[set]` / `[empty]`）；仅对分类字段按 redmine 的 `issue-writes` 指引使用 `classificationId` 读取短标签
+- 自定义字段的名称和填写状态（`[set]` / `[empty]`）；仅对分类字段按 redmine 的 `issue-writes` 指引使用 `classificationId` 读取短标签。其他字段的具体值不通过原始 API 读取；需要时请用户提供脱敏值或另行评估受控动作。
 
 ### 5. 统计当期合入主线量
 
