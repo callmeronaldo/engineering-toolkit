@@ -108,6 +108,9 @@ test('native proxies load updated built-in instructions and block disabled modul
   f.cli('disable', 'plan-review');
   const refreshed = await f.discover();
   assert.equal(refreshed.length, paths.length - 5);
+  const firstDirectory = path.dirname(path.dirname(paths[0])), refreshedDirectory = path.dirname(path.dirname(refreshed[0]));
+  assert.notEqual(refreshedDirectory, firstDirectory);
+  assert(!fs.existsSync(firstDirectory));
   assert(!refreshed.some(file => file.includes('toolkit-plan-review')));
   assert(!refreshed.some(file => file.includes('toolkit-code')));
   const original = f.pi.exec;

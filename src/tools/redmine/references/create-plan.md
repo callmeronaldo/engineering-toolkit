@@ -4,7 +4,7 @@
 
 ## 与其他 Skill 的分工
 
-- 使用 Redmine 模块的查询动作读取 issue、Wiki、附件、图片和评审记录；
+- 使用 Redmine 模块的只读查询动作读取 issue、Wiki 和评审记录；下载附件或图片属于 `create` 的本地写入变体，须按 `redmine/SKILL.md` 先预览并取得确认；
 - 共用 [Redmine Textile 语法](textile.md)；
 - 本指引仅负责测试方案结构、范围分析和场景推导，不执行测试或更新 Wiki。具体接口用例和执行使用 `api-test`。
 

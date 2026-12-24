@@ -18,7 +18,7 @@ function notify(ctx, message) {
 
 export default function toolkitSkills(pi) {
   let proxies = new Map();
-  let state, generation = 0;
+  let state, generation = 0, activeDirectory;
   const directories = new Set();
 
   pi.on('resources_discover', async (event, ctx) => {
@@ -58,12 +58,23 @@ export default function toolkitSkills(pi) {
       }
       proxies = next;
       state = selectedState;
+      const previousDirectory = activeDirectory;
+      activeDirectory = directory;
+      if (previousDirectory && previousDirectory !== directory) {
+        fs.rmSync(previousDirectory, { recursive: true, force: true });
+        directories.delete(previousDirectory);
+      }
       return { skillPaths: [...next.values()].map(proxy => proxy.file) };
     } catch (error) {
       if (generation !== current) return { skillPaths: [] };
       if (directory) {
         fs.rmSync(directory, { recursive: true, force: true });
         directories.delete(directory);
+      }
+      if (activeDirectory) {
+        fs.rmSync(activeDirectory, { recursive: true, force: true });
+        directories.delete(activeDirectory);
+        activeDirectory = undefined;
       }
       state = undefined;
       const reason = error.code && error.code !== 'STATE' ? `system error (${error.code})` : error.message;
@@ -109,5 +120,6 @@ export default function toolkitSkills(pi) {
     directories.clear();
     proxies = new Map();
     state = undefined;
+    activeDirectory = undefined;
   });
 }
