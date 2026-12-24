@@ -22,8 +22,8 @@ id 在配置内唯一，只允许字母、数字、下划线和连字符，以�
 沿用已有动作，未知字段和错误类型直接拒绝；includeText 默认关闭，Pi 的
 includeToolText 默认关闭，文本访问须明确授权。
 file 接收已完成的 Activity Archive v1 源归档，不读取原始聊天缓存，不执行采集代码；字段、revision 公式和 manifest 约束以 `toolkit resource personal-work references/activity-archive.md` 为唯一契约。
-配置及归档均放在获准的私有目录。Redmine 使用已配置的 REDMINE_BASE_URL，
-GitLab 使用指定 host 和已有 glab 认证。
+配置及归档均放在获准的私有目录。Redmine 使用已配置的 REDMINE_BASE_URL
+和 REDMINE_API_KEY；GitLab 使用指定 host 和已有 glab 认证。
 
 请求 JSON：
 

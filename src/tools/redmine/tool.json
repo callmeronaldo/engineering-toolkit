@@ -101,6 +101,7 @@
             "trackerId": {"type": "integer", "required": true, "flag": "--tracker-id", "min": 1},
             "field": {"type": "string", "required": false, "flag": "--field"}
           },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
         "issue-statuses": {"args": ["issue-status-list", "--no-cache"], "parameters": {}, "output": "text"},
@@ -261,6 +262,7 @@
             "fixedVersionId": {"type": "integer", "required": false, "flag": "--fixed-version-id", "min": 1},
             "parentIssueId": {"type": "integer", "required": false, "flag": "--parent-issue-id", "min": 1}
           },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
         "reply": {
@@ -270,6 +272,7 @@
             "notes": {"type": "string", "required": false, "flag": "--notes"},
             "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
           },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 120000
         },
         "time-entry": {
@@ -280,7 +283,8 @@
             "activityId": {"type": "integer", "required": true, "flag": "--activity-id", "min": 1},
             "spentOn": {"type": "string", "required": true, "flag": "--spent-on"},
             "comments": {"type": "string", "required": true, "flag": "--comments"}
-          }
+          },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         },
         "attachment-file": {
           "args": ["attachment-download", "--no-cache"],
@@ -288,7 +292,8 @@
             "attachmentId": {"type": "integer", "required": true, "flag": "--attachment-id", "min": 1},
             "output": {"type": "string", "required": true, "flag": "--output"}
           },
-          "effect": "local-write"
+          "effect": "local-write",
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         },
         "issue-image-files": {
           "args": ["issue-images", "--no-cache"],
@@ -296,7 +301,8 @@
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
             "outputDir": {"type": "string", "required": true, "flag": "--output-dir"}
           },
-          "effect": "local-write"
+          "effect": "local-write",
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         },
         "activity-archive": {
           "args": ["activity-archive"],
@@ -305,6 +311,7 @@
             "output": {"type": "string", "required": true, "flag": "--output"}
           },
           "effect": "local-write",
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 3600000,
           "exitCodes": {"0": "complete", "2": "partial"}
         }
@@ -340,6 +347,7 @@
             "notes": {"type": "string", "required": false, "flag": "--notes"},
             "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
           },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 180000
         },
         "reply": {
@@ -351,6 +359,7 @@
             "notes": {"type": "string", "required": false, "flag": "--notes"},
             "notesFile": {"type": "string", "required": false, "flag": "--notes-file", "file": true}
           },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"],
           "timeoutMs": 150000
         }
       }
@@ -374,7 +383,8 @@
             "issueId": {"type": "integer", "required": true, "flag": "--issue-id", "min": 1},
             "expectedSubject": {"type": "string", "required": true, "flag": "--expected-subject"},
             "expectedUpdatedOn": {"type": "string", "required": true, "flag": "--expected-updated-on"}
-          }
+          },
+          "environment": ["REDMINE_BASE_URL", "REDMINE_API_KEY"]
         }
       }
     }

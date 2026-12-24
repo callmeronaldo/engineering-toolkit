@@ -230,15 +230,21 @@ test('entry routing evaluation cases use existing module IDs', () => {
   }
 });
 
-test('Redmine declares only the base URL as required environment', () => {
+test('Redmine separates public reads from authenticated action dependencies', () => {
   const tool = loadTool(path.join(projectRoot, 'src/tools/redmine'));
-  for (const [name, action] of Object.entries(tool.definition.actions)) {
+  const { read, create, update, delete: remove } = tool.definition.actions;
+  assert.deepEqual(read.environment, ['REDMINE_BASE_URL']);
+  assert.deepEqual(read.variants['issue-fields'].environment, ['REDMINE_BASE_URL', 'REDMINE_API_KEY']);
+  for (const name of ['issue', 'issue-replies', 'projects', 'time-report']) {
+    assert.equal(Object.hasOwn(read.variants[name], 'environment'), false, `read.${name}`);
+  }
+  for (const [name, action] of Object.entries({ create, update, delete: remove })) {
     assert.deepEqual(action.environment, ['REDMINE_BASE_URL'], name);
-    for (const [resource, variant] of Object.entries(action.variants ?? {})) {
-      assert.equal(Object.hasOwn(variant, 'environment'), false, `${name}.${resource}`);
+    for (const [resource, variant] of Object.entries(action.variants)) {
+      assert.deepEqual(variant.environment, ['REDMINE_BASE_URL', 'REDMINE_API_KEY'], `${name}.${resource}`);
     }
   }
   const guide = text('src/tools/redmine/SKILL.md');
-  assert.match(guide, /`REDMINE_API_KEY` 为可选认证变量/);
-  assert.match(guide, /缺失时由目标服务按权限返回错误/);
+  assert.match(guide, /写入、下载和 `issue-fields` 需要认证/);
+  assert.match(guide, /缺失时在执行前停止/);
 });
