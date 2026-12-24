@@ -45,7 +45,7 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 共用状态选择规则�
 
 ## Pi MR 修复独立审核（可选）
 
-在 MR 评论修复并提交后，手动执行 `/mr-fix-review`。插件根据当前分支定位 MR，采集全部可见评论和讨论，审查远端 MR head 到本地 HEAD 的累计差异，并通过 pi-subagents 启动 fresh-context 只读 reviewer。结果返回原会话，不自动修复、squash、push 或回复评论。没有 Git remote 时可用 `--repo <项目 URL>` 或 `--mr <MR URL>`；普通本地提交用 `/mr-fix-review --commit <ref>`，不查询 GitLab。
+在 MR 评论修复并提交后，手动执行 `/mr-fix-review`。插件根据当前分支定位 MR，采集全部可见评论和讨论，审查远端 MR head 到本地 HEAD 的累计差异，并通过 pi-subagents 启动 fresh-context 只读 reviewer。结果返回原会话，不自动修复、squash、push 或回复评论。没有 Git remote 时可用 `--repo <项目 URL>` 或 `--mr <MR URL>`；本地提交或分支范围用 `/mr-fix-review --commit <ref>[,<ref>...]` 或 `/mr-fix-review --local`（默认比较当前分支 upstream 与 HEAD），不查询 GitLab；可用 `--prompt <text>` 末尾注入补充审核要求。
 
 此扩展不自动加载；在业务仓库的 Pi 项目配置中追加 `src/extensions/mr-fix-review/index.mjs` 的绝对路径，或启动 Pi 时显式使用 `-e`。需要现有 toolkit 状态及 pi-subagents（已验证 Pi 1.7.0 / pi-subagents 0.90.0）。详见[启用、使用及限制](docs/pi/review.md)。不改变 CLI 业务模块、全局规则或模块状态。
 

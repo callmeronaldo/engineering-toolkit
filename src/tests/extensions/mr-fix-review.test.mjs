@@ -125,7 +125,7 @@ test('local commit review works without a remote or GitLab modules and uses the 
  const status=f.git('status','--porcelain=v1'),index=fs.readFileSync(path.join(f.repo,'.git/index'));
  f.setReview(({request,data,range})=>{
    assert.equal(request.context,'fresh');assert.match(request.task,/commit\.json/);assert.match(request.task,/comments 必须为空数组/);
-   assert.deepEqual(data,{commit:f.first,parent:f.base,message:'fix one\n',comments:[]});
+   assert.deepEqual(data,{base:f.base,target:f.first,commits:[{commit:f.first,message:'fix one\n'}],comments:[]});
    assert.equal(range.base,f.base);assert.equal(range.target,f.first);assert.equal(range.changes.length,1);
    assert.equal(fs.readFileSync(path.join(request.cwd,'target/app.js'),'utf8'),'return "FIX_ONE";\n');
    assert.equal(fs.readFileSync(path.join(request.cwd,'before/app.js'),'utf8'),'return "BASE";\n');
@@ -134,8 +134,47 @@ test('local commit review works without a remote or GitLab modules and uses the 
  });
  await f.command(`--commit ${f.first.slice(0,8)}`);assert.equal(f.requests.length,1);assert.equal(f.messages[0].details.incomplete,false);
  assert.equal(f.messages[0].details.mode,'commit');assert.equal(f.messages[0].details.target,f.first);assert.equal(f.messages[0].details.base,f.base);
- assert.match(f.messages[0].content,/本地提交独立审核/);assert.match(f.messages[0].content,/未采集 MR 评论/);assert.match(f.messages[0].content,/历史提交/);assert(!f.messages[0].content.includes('## 相关评论'));
+ assert.match(f.messages[0].content,/本地独立审核/);assert.match(f.messages[0].content,/未采集 MR 评论/);assert.match(f.messages[0].content,/历史提交/);assert(!f.messages[0].content.includes('## 相关评论'));
  assert(!fs.existsSync(f.env.FAKE_GLAB_LOG));assert.equal(f.git('remote'),'');assert.equal(f.git('status','--porcelain=v1'),status);assert.deepEqual(fs.readFileSync(path.join(f.repo,'.git/index')),index);assert.deepEqual(fs.readdirSync(f.tmp),[]);
+});
+
+test('local multiple commits, upstream comparison and prompt injection work without GitLab',async t=>{
+ const f=fixture(t);f.git('remote','remove','origin');
+ for(const module of ['mr','gitlab'])f.cli('disable',module);
+ f.setReview(({request,data,range})=>{
+   assert.deepEqual(data.commits.map(item=>item.commit),[f.first,f.target]);
+   assert.equal(range.base,f.base);assert.equal(range.target,f.target);assert.equal(range.changes.length,2);
+   assert.match(request.task,/本地代码审核/);assert.match(request.task,/用户补充审核要求/);assert.match(request.task,/重点检查 并发 与失败路径/);
+   return {status:'completed',model:'fixture/offline:off',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command(`处理 ${f.first.slice(0,8)} ${f.target.slice(0,8)} commit --prompt 重点检查 并发 与失败路径`);
+ assert.equal(f.requests.length,1);assert.equal(f.messages.at(-1).details.incomplete,false);assert.equal(f.messages.at(-1).details.mode,'commit');
+ assert.equal(f.messages.at(-1).details.base,f.base);assert.equal(f.messages.at(-1).details.target,f.target);
+ assert.match(f.messages.at(-1).content,/本地独立审核/);assert.match(f.messages.at(-1).content,/本地提交数: 2/);assert(!fs.existsSync(f.env.FAKE_GLAB_LOG));
+ f.git('checkout','-b','side',f.base);f.write('side.js','const side = true;');const side=f.commit('side');f.git('checkout','feature');
+ await f.command(`--commit ${side},${f.target}`);
+ assert.equal(f.requests.length,1);assert.match(f.messages.at(-1).content,/linear ancestry chain/);
+ f.git('remote','add','origin','git@gitlab.example.test:group/project.git');
+ f.git('config','branch.feature.remote','origin');f.git('config','branch.feature.merge','refs/heads/feature');
+ f.git('update-ref','refs/remotes/origin/feature',f.first);
+ f.setReview(({data,range})=>{
+   assert.deepEqual(data.commits.map(item=>item.commit),[f.target]);
+   assert.equal(range.base,f.first);assert.equal(range.target,f.target);assert.equal(range.changes.length,2);
+   return {status:'completed',model:'fixture/offline:off',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command('--local');
+ assert.equal(f.requests.length,2);assert.equal(f.messages.at(-1).details.mode,'branch');assert.equal(f.messages.at(-1).details.base,f.first);assert.equal(f.messages.at(-1).details.target,f.target);
+ assert.match(f.messages.at(-1).content,/本地独立审核/);assert(f.notices.some(n=>n.includes('本地分支审核')));assert(!fs.existsSync(f.env.FAKE_GLAB_LOG));
+ f.setReview(({data,range})=>{
+   assert.deepEqual(data.commits.map(item=>item.commit),[f.first,f.target]);
+   assert.equal(range.base,f.base);assert.equal(range.target,f.target);assert.equal(range.changes.length,2);
+   return {status:'completed',model:'fixture/offline:off',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command(`--local --base ${f.base} --target ${f.target}`);
+ assert.equal(f.requests.length,3);assert.equal(f.messages.at(-1).details.base,f.base);assert.equal(f.messages.at(-1).details.mode,'branch');assert.equal(f.messages.at(-1).details.incomplete,false);
+ f.git('config','--unset','branch.feature.remote');f.git('config','--unset','branch.feature.merge');
+ await f.command('--local');
+ assert.equal(f.requests.length,3);assert.match(f.messages.at(-1).content,/no upstream remote branch/);
 });
 
 test('C++ local review uses target project rules without requiring a project knowledge module',async t=>{
@@ -155,7 +194,7 @@ test('C++ local review uses target project rules without requiring a project kno
 test('local commit rejects ambiguous parents and comment claims, and handles empty commits and cancellation',async t=>{
  const f=fixture(t);f.git('remote','remove','origin');
  await f.command(`--commit ${f.base}`);assert.match(f.messages.at(-1).content,/exactly one parent/);
- f.git('commit','--allow-empty','-m','empty');await f.command('--commit HEAD');assert.equal(f.requests.length,0);assert(f.notices.some(n=>n.includes('指定提交没有待审核差异')));
+ f.git('commit','--allow-empty','-m','empty');await f.command('--commit HEAD');assert.equal(f.requests.length,0);assert(f.notices.some(n=>n.includes('指定本地范围没有待审核差异')));
  f.git('checkout','-b','side',f.base);f.write('side.js','const side = true;');f.commit('side');f.git('checkout','feature');f.git('merge','--no-ff','-m','merge side','side');
  await f.command('--commit HEAD');assert.equal(f.requests.length,0);assert.match(f.messages.at(-1).content,/exactly one parent/);
  f.setReview(({data,range})=>{const value=cleanResult(data,range);value.comments=cleanResult({comments:[{id:1}]},range).comments;return {status:'completed',model:'fixture/offline:off',result:{kind:'structured',value}};});
@@ -257,15 +296,26 @@ test('report validation rejects malformed, duplicated and inconsistent claims, a
  const result=evaluateReview(response,data,range,[],[]);assert(result.incomplete&&result.needsWork);
  assert.equal(evaluateReview({status:'completed',result:{kind:'structured',value:{}}},data,range,[],[]).incomplete,true);
  assert.throws(()=>parseArgs('--notes 1,1'));assert.throws(()=>parseArgs('--base --target'));assert.throws(()=>parseArgs('--unknown x'));
- assert.deepEqual(parseArgs('--commit HEAD~1'),{notes:[],commit:'HEAD~1'});
- assert.deepEqual(parseArgs('\n处理 abc1234 commit'),{notes:[],commit:'abc1234'});
- assert.deepEqual(parseArgs('审阅 def5678 commit 的修改'),{notes:[],commit:'def5678'});
- assert.deepEqual(parseArgs('审核 HEAD~1 commit'),{notes:[],commit:'HEAD~1'});
+ assert.deepEqual(parseArgs('--commit HEAD~1'),{notes:[],commits:['HEAD~1']});
+ assert.deepEqual(parseArgs('\n处理 abc1234 commit'),{notes:[],commits:['abc1234']});
+ assert.deepEqual(parseArgs('审阅 def5678 commit 的修改'),{notes:[],commits:['def5678']});
+ assert.deepEqual(parseArgs('审核 HEAD~1 commit'),{notes:[],commits:['HEAD~1']});
+ assert.deepEqual(parseArgs('处理 abc1234 和 def5678 commit'),{notes:[],commits:['abc1234','def5678']});
+ assert.deepEqual(parseArgs('处理 abc1234 def5678 commit'),{notes:[],commits:['abc1234','def5678']});
+ assert.deepEqual(parseArgs('--commit a,b'),{notes:[],commits:['a','b']});
+ assert.deepEqual(parseArgs('--local'),{notes:[],local:true});
+ assert.deepEqual(parseArgs('--local --base origin/main --target HEAD'),{notes:[],local:true,base:'origin/main',target:'HEAD'});
+ assert.deepEqual(parseArgs('--commit HEAD --prompt 重点检查 并发'),{notes:[],commits:['HEAD'],prompt:'重点检查 并发'});
+ assert.deepEqual(parseArgs('--prompt 只看 app.js'),{notes:[],prompt:'只看 app.js'});
  assert.deepEqual(parseArgs('  '),{notes:[]});
- assert.throws(()=>parseArgs('处理 abc1234 和 def5678 commit'));
+ assert.throws(()=>parseArgs('处理 abc1234 abc1234 commit'));
  assert.throws(()=>parseArgs('处理 --target commit'));
  assert.throws(()=>parseArgs('处理 abc1234 commit --notes 1'));
+ assert.throws(()=>parseArgs('--prompt'));
+ assert.throws(()=>parseArgs('--local --notes 1'));
+ assert.throws(()=>parseArgs('--commit HEAD --local'));
  for(const option of ['--base HEAD','--target HEAD','--notes 1',`--repo ${project}`,`--mr ${url}`])assert.throws(()=>parseArgs(`--commit HEAD ${option}`));
+ assert.throws(()=>parseArgs(`--local ${option}`));
  assert.throws(()=>parseArgs(`--repo ${project} --mr ${url}`));
 });
 
@@ -321,7 +371,7 @@ export default function(pi){
  assert.equal(fs.readFileSync(f.env.FAKE_GLAB_LOG,'utf8'),glabCalls);
  const response=await request({type:'get_messages'});assert(response.success);
  const reports=response.data.messages.filter(m=>m.customType==='toolkit-mr-fix-review');
- assert.equal(reports.length,3,JSON.stringify(reports));assert.match(reports[0].content,/未发现可确认的问题/);assert.match(reports[1].content,/审核未完成/);assert.match(reports[2].content,/本地提交独立审核/);assert.match(reports[2].content,/未发现可确认的问题/);assert.equal(reports[2].details.target,f.first);assert.equal(reports[2].details.base,f.base);
+ assert.equal(reports.length,3,JSON.stringify(reports));assert.match(reports[0].content,/未发现可确认的问题/);assert.match(reports[1].content,/审核未完成/);assert.match(reports[2].content,/本地独立审核/);assert.match(reports[2].content,/未发现可确认的问题/);assert.equal(reports[2].details.target,f.first);assert.equal(reports[2].details.base,f.base);
  const snapshots=fs.readFileSync(trace,'utf8').trim().split('\n').map(JSON.parse);const parents=snapshots.filter(s=>!s.child),children=snapshots.filter(s=>s.child);
  assert.equal(parents.length,1);assert(parents[0].parent&&parents[0].global&&parents[0].project);
  assert(children.length>=11);assert(children.every(s=>!s.parent&&!s.global&&!s.project&&JSON.stringify(s.tools)===JSON.stringify(['find','grep','ls','read','structured_output'])));
