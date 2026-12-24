@@ -54,9 +54,9 @@ export function evaluateReview(response,data,range,focus,omissions) {
 function clean(text) { return String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,''); }
 export function renderReview(data,range,response,result,stale,historical,omissions) {
   const status=[stale?'结论已过时':'',result.incomplete?'审核未完成':'',result.needsWork?'需要处理':''].filter(Boolean).join(' / ')||'未发现可确认的问题';
-  const lines=[data.mr?'# MR 修复独立审核':'# 本地提交独立审核',`**${status}**`,`BASE: ${range.base}`,`TARGET: ${range.target}`];
+  const lines=[data.mr?'# MR 修复独立审核':'# 本地独立审核',`**${status}**`,`BASE: ${range.base}`,`TARGET: ${range.target}`];
   if(data.mr) lines.push(`MR: ${data.mr.web_url}`,`MR head: ${data.snapshot.head_sha}`,`评论采集: ${data.finished_at}（未重新查询）`,`评论总数: ${data.comments.length}`);
-  else lines.push('本地单提交模式：未采集 MR 评论，不评价 MR 评论满足程度。');
+  else lines.push('本地审核模式：未采集 MR 评论，不评价 MR 评论满足程度。',`本地提交数: ${data.commits?.length??0}`);
   lines.push(`变更单元: ${range.changes.length}`,`Reviewer: ${response.model??'unknown'}；run: ${response.runId??'unknown'}`);
   const usage=response.usage;
   if(usage&&[usage.input,usage.output,usage.cacheRead,usage.cacheWrite,usage.toolCalls,usage.durationMs].every(n=>Number.isFinite(n)&&n>=0)) {

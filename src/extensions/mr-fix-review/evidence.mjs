@@ -13,24 +13,53 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function need(condition, message) { if (!condition) throw new Error(message); }
 function utf8(bytes) { need(isUtf8(bytes), 'Git returned non-UTF-8 metadata'); return bytes.toString('utf8'); }
 
-export const usage = '/mr-fix-review [--repo <URL> | --mr <URL>] [--base <ref>] [--target <ref>] [--notes <id,id,...>]\n/mr-fix-review --commit <ref>\n/mr-fix-review 处理 <ref> commit';
+export const usage = '/mr-fix-review [--repo <URL> | --mr <URL>] [--base <ref>] [--target <ref>] [--notes <id,id,...>] [--prompt <text>]\n/mr-fix-review --commit <ref>[,<ref>...]\n/mr-fix-review --local [--base <ref>] [--target <ref>]\n/mr-fix-review 处理 <ref> [<ref> ...] commit\n--prompt 接收其后的全部文本作为补充审核要求，须放在参数末尾';
+function parseCommitRefs(value) {
+  const refs=value.split(',').filter(Boolean);
+  need(refs.length && refs.every(ref=>!ref.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(ref)), usage);
+  const unique=[...new Set(refs)];
+  need(unique.length===refs.length, 'Duplicate commit refs');
+  return unique;
+}
 export function parseArgs(raw) {
-  const input=raw.trim();
-  const natural=/^(?:处理|审阅|审核|审查)\s+(\S+)\s+commit(?:\s*的修改)?$/i.exec(input);
-  const args=natural?['--commit',natural[1]]:input?input.split(/\s+/):[];
+  let input=raw.trim();
   const result = { notes: [] };
+  const promptMatch=/(^|\s)--prompt(?=\s|$)/.exec(input);
+  if (promptMatch) {
+    const start=promptMatch.index+promptMatch[1].length;
+    const prompt=input.slice(start+'--prompt'.length).replace(/\r\n?/g,'\n').trim();
+    need(prompt && prompt.length<=16000 && !/\u0000/.test(prompt), 'Invalid prompt text; --prompt must be last and at most 16000 characters');
+    result.prompt=prompt;
+    input=input.slice(0,promptMatch.index).trim();
+  }
+  const natural=/^(?:处理|审阅|审核|审查)\s+(.+?)\s+commit(?:\s*的修改)?$/i.exec(input);
+  if (natural) {
+    const refs=natural[1].split(/(?:\s|,|，|和)+/).filter(Boolean);
+    need(refs.length && refs.every(ref=>!ref.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(ref)), usage);
+    const unique=[...new Set(refs)];
+    need(unique.length===refs.length, 'Duplicate commit refs');
+    result.commits=unique;
+    return result;
+  }
+  const args=input?input.split(/\s+/):[];
   const seen = new Set();
   while (args.length) {
-    const flag = args.shift(), value = args.shift();
+    const flag = args.shift();
+    if (flag === '--local') {
+      need(!seen.has(flag), usage); seen.add(flag); result.local=true; continue;
+    }
+    const value = args.shift();
     need(['--commit','--repo','--mr','--base','--target','--notes'].includes(flag) && !seen.has(flag) && value && !value.startsWith('-') && !/[\u0000-\u001f]/.test(value), usage);
     seen.add(flag);
     if (flag === '--notes') {
       need(/^[1-9]\d*(?:,[1-9]\d*)*$/.test(value), 'Invalid note IDs');
       result.notes = value.split(',').map(Number);
       need(result.notes.every(id) && new Set(result.notes).size === result.notes.length, 'Invalid or repeated note IDs');
-    } else result[flag.slice(2)] = value;
+    } else if (flag === '--commit') result.commits=parseCommitRefs(value);
+    else result[flag.slice(2)] = value;
   }
-  need(!result.commit || seen.size===1, '--commit is a local single-commit review and cannot be combined with MR or range options');
+  need(!result.commits || !(result.local || result.repo || result.mr || result.base || result.target || result.notes.length), '--commit is a local review and cannot be combined with MR, local range or notes options');
+  need(!(result.local && (result.repo || result.mr || result.notes.length)), '--local cannot be combined with MR options or --notes');
   need(!(result.repo && result.mr), 'Specify --repo or --mr, not both');
   return result;
 }
@@ -58,6 +87,16 @@ async function commit(cwd, signal, ref) {
 }
 async function ancestor(cwd, signal, base, target) {
   return (await git(cwd, signal, ['merge-base','--is-ancestor',base,target], { allow:[1] })).code === 0;
+}
+async function commitLog(cwd, signal, base, target) {
+  const fields=records((await git(cwd, signal, ['log','-z','--reverse','--format=%H%x00%B','--no-merges',`${base}..${target}`])).bytes);
+  need(fields.length%2===0,'Invalid Git commit log');
+  const commits=[];
+  for(let i=0;i<fields.length;i+=2) {
+    need(sha.test(fields[i]),'Invalid Git commit log');
+    commits.push({commit:fields[i],message:fields[i+1]});
+  }
+  return commits;
 }
 
 function projectUrl(raw) {
@@ -95,13 +134,44 @@ export async function localScope(cwd, signal, options) {
   const branch = await text(repo, signal, ['symbolic-ref','--quiet','--short','HEAD'], { allow:[1] });
   const partial = await git(repo, signal, ['config','--get-regexp','^(extensions\\.partialclone|remote\\..*\\.promisor)$'], {allow:[1]});
   need(partial.code === 1, 'Partial Git clone is not supported; no objects will be fetched');
-  if (options.commit) {
-    const target=await commit(repo,signal,options.commit);
-    const parents=(await text(repo,signal,['rev-list','--parents','-n','1',target])).split(' ');
-    need(parents.length===2 && parents[0]===target && sha.test(parents[1]), '--commit requires exactly one parent; root, merge or missing-parent commits are not supported');
-    return {repo,head,branch,target,base:parents[1],commitMessage:await text(repo,signal,['show','-s','--no-notes','--no-show-signature','--format=%B',target])};
+  if (options.commits) {
+    const shas=[];
+    for (const ref of options.commits) {
+      const value=await commit(repo,signal,ref);
+      need(!shas.includes(value),'Duplicate commit in --commit');
+      shas.push(value);
+    }
+    let oldest,newest;
+    for (const candidate of shas) {
+      let isAncestorOfAll=true,isDescendantOfAll=true;
+      for (const other of shas) {
+        if (candidate===other) continue;
+        if (!await ancestor(repo,signal,candidate,other)) isAncestorOfAll=false;
+        if (!await ancestor(repo,signal,other,candidate)) isDescendantOfAll=false;
+      }
+      if (isAncestorOfAll) oldest=candidate;
+      if (isDescendantOfAll) newest=candidate;
+    }
+    need(oldest && newest,'--commit refs must form one linear ancestry chain');
+    const parents=(await text(repo,signal,['rev-list','--parents','-n','1',oldest])).split(' ');
+    need(parents.length===2 && parents[0]===oldest && sha.test(parents[1]), '--commit range requires the oldest commit to have exactly one parent; root, merge or missing-parent commits are not supported');
+    const base=parents[1];
+    return {repo,head,branch,base,target:newest,commits:await commitLog(repo,signal,base,newest),localMode:'commit'};
   }
-  need(branch, 'Detached HEAD is not supported for MR review; use --commit for a local commit');
+  if (options.local) {
+    let base,target=options.target?await commit(repo,signal,options.target):head;
+    if (options.base) base=await commit(repo,signal,options.base);
+    else {
+      need(branch,'Detached HEAD requires --base <ref> for --local review');
+      const remote=await text(repo,signal,['config','--get',`branch.${branch}.remote`],{allow:[1]});
+      const merge=await text(repo,signal,['config','--get',`branch.${branch}.merge`],{allow:[1]});
+      need(remote && merge && merge.startsWith('refs/heads/'),'Current branch has no upstream remote branch; specify --base <ref>');
+      try { base=await commit(repo,signal,'@{upstream}'); }
+      catch { throw new Error('Current branch upstream is unavailable; fetch or specify --base <ref>'); }
+    }
+    return {repo,head,branch,base,target,commits:await commitLog(repo,signal,base,target),localMode:'branch'};
+  }
+  need(branch, 'Detached HEAD is not supported for MR review; use --commit or --local for local review');
   const target = options.target ? await commit(repo, signal, options.target) : head;
   const base = options.base ? await commit(repo, signal, options.base) : undefined;
   const configured = async key => {
@@ -115,7 +185,7 @@ export async function localScope(cwd, signal, options) {
   const selectedProject=explicit?.repo ?? (options.repo ? explicitRepo(options.repo) : undefined);
   const availableRemotes=(await text(repo,signal,['remote'])).split('\n').filter(Boolean);
   if (!availableRemotes.length) {
-    need(selectedProject, 'No GitLab project mapping; specify --repo <URL>, --mr <URL> or use --commit');
+    need(selectedProject, 'No GitLab project mapping; specify --repo <URL>, --mr <URL> or use --commit/--local');
     return {repo,head,branch,source:branch,target,base,project:selectedProject,explicit};
   }
   const remotes=remote?[remote]:availableRemotes;
@@ -215,8 +285,8 @@ async function tree(repo, signal, ref) {
 }
 
 export async function comparison(scope, data, options, signal) {
-  const {repo,target}=scope, base=scope.base??data.snapshot.head_sha;
-  if (!options.commit) {
+  const {repo,target}=scope, base=scope.base??data.snapshot.head_sha, local=Boolean(options.commits||options.local);
+  if (!local) {
     const remote=data.snapshot.head_sha;
     need(options.notes.every(note=>data.comments.some(item=>item.id===note)), 'A requested note ID is not present in the MR');
     need(await ancestor(repo,signal,remote,target) || (options.target && options.base && await ancestor(repo,signal,target,remote)), 'Local commits and MR head are not in the supported history; no fetch/rebase performed');
@@ -313,7 +383,7 @@ export async function prepareEvidence(pi,state,scope,data,options,range,evidence
   need([...old].every(file=>baseTree.has(file)) && [...newer].every(file=>targetTree.has(file)),'Changed paths missing in Git trees');
   const diff=(await git(repo,signal,['diff','--no-ext-diff','--no-textconv','--ignore-submodules=none','--no-color','--full-index','--find-renames',base,target,'--'])).bytes;
   need(diff.length,'No reviewable diff'); evidence.write('diff.patch',diff);
-  evidence.json(options.commit?'commit.json':'mr.json',data);
+  evidence.json(options.commits||options.local?'commit.json':'mr.json',data);
   const review=await toolkitJson(pi,state,repo,['skill','code','review'],signal);
   need(review?.id==='code' && typeof review.content==='string','Invalid review guidance');
   let guidance=review.content;
