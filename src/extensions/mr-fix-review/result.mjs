@@ -1,14 +1,14 @@
 const string = {type:'string',minLength:1};
 const enumeration = (...values) => ({type:'string',enum:values});
 const nullable = schema => ({anyOf:[schema,{type:'null'}]});
-const array = items => ({type:'array',items});
+const array = (items, options={}) => ({type:'array',items,...options});
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const validity = enumeration('reasonable','partly-reasonable','unreasonable','outdated','uncertain');
 const resolution = enumeration('satisfied','partial','unsatisfied','not-applicable','uncertain');
 export const reviewSchema = object({
   coverage:enumeration('complete','incomplete'),
-  comments:array(object({noteId:{type:'integer',minimum:1},relevance:enumeration('related','reference-only','uncertain'),validity:nullable(validity),resolution:nullable(resolution),evidence:array(string)})),
-  findings:array(object({severity:enumeration('high','medium','low'),path:string,line:nullable({type:'integer',minimum:1}),trigger:string,impact:string,evidence:array(string),fixDirection:string})),
+  comments:array(object({noteId:{type:'integer',minimum:1},relevance:enumeration('related','reference-only','uncertain'),validity:nullable(validity),resolution:nullable(resolution),evidence:array(string,{minItems:1})})),
+  findings:array(object({severity:enumeration('high','medium','low'),path:string,line:nullable({type:'integer',minimum:1}),trigger:string,impact:string,evidence:array(string,{minItems:1}),fixDirection:string})),
   uncertainties:array(object({evidenceGap:string,consequence:string})),
   notes:array(string),checkedChanges:array(string),limitations:array(string),
 });
@@ -19,7 +19,7 @@ function conforms(value,schema) {
   if(schema.type==='null') return value===null;
   if(schema.type==='string') return typeof value==='string' && !!value.trim() && (!schema.enum || schema.enum.includes(value));
   if(schema.type==='integer') return Number.isSafeInteger(value) && value>=schema.minimum;
-  if(schema.type==='array') return Array.isArray(value) && value.every(item=>conforms(item,schema.items));
+  if(schema.type==='array') return Array.isArray(value) && (!schema.minItems || value.length>=schema.minItems) && value.every(item=>conforms(item,schema.items));
   if(schema.type==='object') return value!==null && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===schema.required.length && schema.required.every(key=>Object.hasOwn(value,key)&&conforms(value[key],schema.properties[key]));
   return false;
 }
@@ -36,19 +36,25 @@ export function evaluateReview(response,data,range,focus,omissions) {
   const completeComments=covered(value.comments.map(item=>item.noteId),expected);
   const completeChanges=covered(value.checkedChanges,new Set(range.changes.map(item=>item.id)));
   // Unknown, duplicate and missing IDs all prevent an apparently clean report.
-  let incomplete=value.coverage!=='complete'||!completeComments||!completeChanges||omissions.some(item=>item.changed)||value.uncertainties.length>0;
+  const reasons=[];
+  if(value.coverage!=='complete') reasons.push('覆盖标记不完整');
+  if(!completeComments) reasons.push('评论覆盖不完整或 ID 不一致');
+  if(!completeChanges) reasons.push('变更覆盖不完整或 ID 不一致');
+  if(omissions.some(item=>item.changed)) reasons.push('有无法完整分析的变更文件');
+  if(value.uncertainties.length) reasons.push('存在待确认风险');
   let needsWork=value.findings.length>0;
+  const commentIssues=new Set();
   for(const item of value.comments) {
-    if(!item.evidence.length) incomplete=true;
-    if(item.relevance==='reference-only') { if(item.validity!==null||item.resolution!==null) incomplete=true; continue; }
-    if(item.relevance==='uncertain'||!item.validity||!item.resolution||item.validity==='uncertain'||item.resolution==='uncertain') { incomplete=true; continue; }
+    if(item.relevance==='reference-only') { if(item.validity!==null||item.resolution!==null) commentIssues.add('评论状态组合不一致'); continue; }
+    if(item.relevance==='uncertain'||!item.validity||!item.resolution||item.validity==='uncertain'||item.resolution==='uncertain') { commentIssues.add('评论结论待确认'); continue; }
     if(['reasonable','partly-reasonable'].includes(item.validity)) {
       if(item.resolution==='partial'||item.resolution==='unsatisfied') needsWork=true;
-      else if(item.resolution!=='satisfied') incomplete=true;
-    } else if(item.resolution!=='not-applicable') incomplete=true;
+      else if(item.resolution!=='satisfied') commentIssues.add('评论状态组合不一致');
+    } else if(item.resolution!=='not-applicable') commentIssues.add('评论状态组合不一致');
   }
-  if(value.findings.some(item=>!item.evidence.length)) incomplete=true;
-  return {incomplete,needsWork,value,reason:[!completeComments?'评论覆盖不完整或 ID 不一致':'',!completeChanges?'变更覆盖不完整或 ID 不一致':'',omissions.some(item=>item.changed)?'有无法完整分析的变更文件':''].filter(Boolean).join('；')};
+  if(value.findings.some(item=>!item.evidence.length)) commentIssues.add('发现缺少依据');
+  reasons.push(...commentIssues);
+  return {incomplete:reasons.length>0,needsWork,value,reason:reasons.join('；')};
 }
 
 function clean(text) { return String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,''); }

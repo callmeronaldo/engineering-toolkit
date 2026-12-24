@@ -17,7 +17,7 @@
 }
 ```
 
-插件复用 toolkit 状态路径规则：Pi 进程环境 `TOOLKIT_STATE` 优先，其次套件内 `.local/pi-adapter.json` 的 `stateFile`，最后是套件内 `.local/toolkit-state.json`。仅在 `shellCommandPrefix` 中设置的变量未必出现在扩展进程环境。需要 `code` 已启用；MR 模式另需 `gitlab` 和 `mr`。代码审查、C/C++ 和代码库资料均从 `code` 按需读取。不自动 init 或启用模块；旧状态须先按[名称升级规则](../migration/modules.md)迁移并审核。
+插件复用 toolkit 状态路径规则：Pi 进程环境 `TOOLKIT_STATE` 优先，其次套件内 `.local/pi-adapter.json` 的 `stateFile`，最后是套件内 `.local/toolkit-state.json`。仅在 `shellCommandPrefix` 中设置的变量未必出现在扩展进程环境。需要 `code` 已启用；MR 模式另需 `gitlab`。代码审查、C/C++ 和代码库资料均从 `code` 按需读取。不自动 init 或启用模块；旧状态须先按[名称升级规则](../migration/modules.md)迁移并审核。
 
 ## 使用
 

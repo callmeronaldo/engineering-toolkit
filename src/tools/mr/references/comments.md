@@ -29,12 +29,12 @@ git status --short
 git remote -v
 ```
 
-读取 `toolkit skill gitlab query`，优先复用用户给出的 MR 链接或 IID；否则按当前源分支查询：
+读取 `toolkit skill gitlab query`，沿用其中确认的 `GITLAB_HOST` 和 `REPO`，优先复用用户给出的 MR 链接或 IID；否则按当前源分支查询：
 
 ```bash
-glab auth status
-glab mr list -R <group>/<project> --source-branch <branch> --output json
-glab mr view <iid> -R <group>/<project>
+glab auth status --hostname "$GITLAB_HOST"
+glab mr list -R "$REPO" --source-branch <branch> --output json
+glab mr view <iid> -R "$REPO"
 ```
 
 优先查 opened MR；未找到时再检查 merged/closed 并报告状态。无法唯一确定仓库、远端项目或 MR 时才询问，不凭同名分支猜测。
@@ -52,7 +52,7 @@ toolkit run gitlab mr-collect --input request.json --cwd <工作目录>
 
 同时检查 CLI 外层 `ok`、退出码及脚本结果 `data.ok`。成功时业务资料位于外层 `data.data`：记录 `data.data.snapshot`，确认 `data.data.complete` 和各 `data.data.sources` 状态。失败时保留外层 `data.error.partial`，不能把部分分页当作完整评论。
 
-本轮已完成且仍适用的完整采集结果可复用，不重复请求。用户再次要求查询当前或最新未解决评论，或已知评论新增、编辑、解决时，重新调用 `collect`。代码 SHA 相同不能证明评论未变化；复用时标明采集时间，不将旧列表当作当前状态。
+本轮已完成且仍适用的完整采集结果可复用，不重复请求。用户再次要求查询当前或最新未解决评论，或已知评论新增、编辑、解决时，重新调用 `mr-collect`。代码 SHA 相同不能证明评论未变化；复用时标明采集时间，不将旧列表当作当前状态。
 
 从外层 `data.data.comments` 筛选未解决的人工审查评论，保留编号、正文、作者、完整讨论 ID、文件行号、解决状态及 diff 位置信息。评论位置可能过时，不能据此认定当前代码仍有问题。
 
