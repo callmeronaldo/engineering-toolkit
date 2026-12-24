@@ -23,7 +23,7 @@
 ./toolkit info mr publish
 ```
 
-无需 npm install、npm link、Pi 安装或重载。`init` 明确选择并启用当前 11 个内置模块（包括写动作），拒绝覆盖已有状态；执行前须审核全部模块。已有状态时重复执行 init 报错是预期行为。若需要全新试用，可指定另一个项目内状态文件：
+无需 npm install、npm link、Pi 安装或重载。`init` 选择并启用当前 11 个内置模块（含写动作），拒绝覆盖已有状态；执行前须审核全部模块。全新试用可指定另一状态文件：
 
 ```bash
 ./toolkit --state .local/review-state.json init --yes
@@ -43,7 +43,7 @@ CLI 状态路径优先级：`--state` > `TOOLKIT_STATE` > 套件内 `.local/pi-a
 
 Pi 安装包不保证将 `bin` 放入模型执行命令的 PATH。加载 `src/skills/engineering-toolkit/SKILL.md` 时保留套件原有目录布局，并使用入口 Skill 所在目录向上三级的 `toolkit` 绝对路径；不要只复制 Skill 文件。`skill --json` 同时返回 `toolkitPath` 和 `stateFile`，后续调用应显式使用同一个可执行文件和 `--state`，避免工作目录或环境变化时访问另一份状态。
 
-扩展优先使用 Pi **进程环境**中的 `TOOLKIT_STATE`；未设置时读取套件目录 `.local/pi-adapter.json` 中的绝对路径，例如 `{"stateFile":"/absolute/path/to/toolkit-state.json"}`，未配置适配器时使用包内默认状态。该文件只记录状态路径，不随包分发。状态不存在或配置无效时不注册代理，也不自动初始化。Pi 的 `shellCommandPrefix` 不会自动传给扩展的直接进程调用，若与 Pi 进程环境设置了不同的 `TOOLKIT_STATE`，两者仍可能选择不同状态。
+扩展按上述规则选择状态（无 `--state` 参数）；`shellCommandPrefix` 不会传给扩展的直接进程调用，与 Pi 进程环境设置不同时仍可能选中不同状态。状态不存在或配置无效时不注册代理，也不自动初始化。
 
 交互或 RPC 用户选择代理时，扩展通过 `toolkit skill <id> [子入口] --json` 再次校验，子入口同时加载父模块和对应资料，按 Pi 的 Skill 消息格式发送指引，并将用户请求放在指引之外。Pi 交互界面可显示和展开 `[skill]`；模型收到的仍是文本指引，不会因此多出一个模型工具或 `read` 调用。消息的 `location` 是临时代理文件，不是真实指引副本；实际模块和资料路径以指引内的 toolkit 调用约定为准。该消息格式依赖 Pi 的 Skill 解析约定；若模块正文包含会打断消息边界的独立 `</skill>` 行，扩展会停止并提示直接使用 `toolkit skill`，不发送不完整的指引。
 
@@ -82,7 +82,7 @@ pi --no-skills --no-extensions \
 
 `list`、`info`、`skill`、`resource` 默认输出文本，其他命令及 CLI 错误仍输出 JSON。JSON 默认紧凑输出，可加 `--pretty` 缩进；错误 JSON 始终紧凑。机器调用 `list` 或 `info` 须显式加 `--json`；原先不带该选项的 JSON 消费者需要调整。英文文本界面不翻译外部工具提供的元数据或文件路径。二进制资源仅允许 `--json`，采用 base64。模块只接受 `list` 中的精确 `id`；不接受旧 ID、快捷别名或自动 `toolkit-` 前缀。内置 Skill 的目录名和 frontmatter `name` 均等于 ID，`info --json` 的 `data.skill` 是资源路径 `SKILL.md`，不是裸 ID。
 
-判断型模块由当前 Agent 按指引处理，不伪造可执行动作；CLI 不自动启动模型、子 Agent、构建、部署或测试。`code` 按需提供 C/C++ 编码、正式审查、代码理解及代码库知识资料；代码理解仅在用户明确要求时使用。通过 `toolkit skill code` 选择内部资料，例如 `references/cpp/style.md`、`references/cpp/shell-tools.md`、`references/cpp/static-check.md`。winlog、编译器、Shell 程序和个人 clang-tidy 插件/配置仍由调用环境提供。
+判断型模块由当前 Agent 按指引处理，不伪造可执行动作；CLI 不启动模型、子 Agent、构建、部署或测试。`code` 提供 C/C++ 编码、正式审查和代码理解资料；代码理解仅在用户明确要求时使用。通过 `toolkit skill code` 选择内部资料，如 `references/cpp/style.md`、`references/cpp/shell-tools.md`、`references/cpp/static-check.md`。winlog、编译器、Shell 程序和个人 clang-tidy 插件/配置由调用环境提供。
 
 ### 声明动作
 
@@ -151,13 +151,13 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 
 `redmine read` 的 `issue-fields` 查询指定项目与 tracker 的自定义字段、开放版本和推荐 Bug 版本。可选 `field` 接受字段名称或数字 ID 字符串，名称优先精确匹配，再匹配唯一子串。核对全部必填项时省略 `field`。只查目标项目版本用 `{"resource":"versions","projectId":123}`，返回各状态的版本，不访问全局自定义字段接口。省略 `projectId` 时仍汇总可见项目。
 
-`redmine create` 创建工单使用相同的预览与确认流程。输入至少包含 `"resource":"issue"`、`projectId` 和 `subject`。创建时可指定 `descriptionFile`、`customFieldsFile`（内容纳入确认摘要），自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`update` 的 `issue` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`create` 的 `reply` 仅追加回复。二者均回读核对，追加回复返回新增 `data.journal_id`。`update` 的 `reply` 通过 `issueId`、`journalId` 和 `issue-replies` 返回的 `notesSha256` 编辑本人已有的非私密回复，保留原日志 ID，回读同一条记录，成功返回 `data.issue_id`、`data.issue_url` 和 `data.journal_id`。完整参数见 `toolkit info redmine read`、`create`、`update`、`delete`（或 `toolkit info redmine --full`），使用方法见 `toolkit skill redmine`。`draft-reply` 只起草，不等同于发布回复。
+`redmine create` 创建工单使用相同的预览与确认流程。输入至少包含 `"resource":"issue"`、`projectId` 和 `subject`。创建时可指定 `descriptionFile`、`customFieldsFile`，自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`update` 的 `issue` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`create` 的 `reply` 仅追加回复。二者均回读核对，追加回复返回新增 `data.journal_id`。`update` 的 `reply` 通过 `issueId`、`journalId` 和 `issue-replies` 返回的 `notesSha256` 编辑本人已有的非私密回复，保留原日志 ID，回读同一条记录，成功返回 `data.issue_id`、`data.issue_url` 和 `data.journal_id`。完整参数见 `toolkit info redmine read`、`create`、`update`、`delete`（或 `toolkit info redmine --full`），使用方法见 `toolkit skill redmine`。`draft-reply` 只起草，不等同于发布回复。
 
 摘要绑定模块源码、动作、参数、工作目录、输入文件内容和全部当前进程环境；任一变化均需重新预览和确认。Pi 可能在命令环境中注入模型或思考强度等信息，预览和执行应尽量保持同一环境。`run` 返回顶层 `CONFIRMATION` 时动作尚未启动；核对请求及环境后重新预览，确认变化不影响目标和副作用且仍在原授权内时可复用批准，无法确认时停止并询问。错误中的新摘要不代表用户批准。环境值不整体输出，明确的 BASE_URL 目标会展示，凭据仅参与摘要，不回显。凭据沿用环境/既有 CLI 存储，不进入动作 JSON 或工具状态。
 
 `--dry-run` 与 `--confirm` 是每个动作的防变更步骤，不要求每个动作都新增一次人工审批。Agent 核对预览仍在本轮明确批准的精确目标、内容和副作用范围内后，可复用该批准执行；请求超出原批准时重新确认。MR 用户审核精确内容并要求发布时，一次批准可覆盖必要的本地批准/发送记录和远端发送；仅批准正文不等于发布。外部源码信任检查、快照校验及防重发保护仍然适用。
 
-**摘要是防止请求变更的调用契约，不是用户认证、一次性票据或权限系统。** Redmine 创建没有新增服务端幂等协议，同一摘要也不能证明上一次请求未生效。 自动化调用者和 Agent 必须确实取得任务授权，不能自行把 dry-run 的摘要回填作为人类批准。插件的 effect 标签也不是安全证明，信任的脚本仍能执行本机权限允许的操作。
+**摘要是防止请求变更的契约，不是用户认证、一次性票据或权限系统。** Redmine 创建没有服务端幂等协议，同一摘要不能证明上一次请求未生效。自动化调用者和 Agent 必须取得任务授权，不能把 dry-run 摘要当作人类批准；effect 标签也不是安全证明，受信任脚本仍能执行本机权限允许的操作。
 
 获取 MR 描述指引不授权更新；先提供草稿、批准后写入。聚合模块的代码理解和 MR 描述资料仍仅用于用户明确指定的任务；这是调用方的路由约定，不是 CLI 的用户认证。MR 审阅发布仍叠加原脚本的正文摘要、快照、批准记录和防重发保护。
 
@@ -167,7 +167,7 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 
 普通成功：`{"ok":true,"data":...}`；CLI 错误：`{"ok":false,"error":{"code":...,"message":...,"details":...}}`。
 
-动作结果额外包含 `exitCode`、`signal`、`status`、`stderr`、`complete`、`truncated` 和 `outcome`。保留动作原始退出码；例如 compare-refs 的退出码 1 表示 `ok:true, status:"different"`，不是“比较失败”。CLI 自身校验/状态错误退出 2。动作声明的退出码 2（如归档 partial）与 CLI 错误都可能返回 2，必须按 JSON 区分：partial 为 `ok:true`、`status:"partial"`，并查看 `data.complete`；CLI 错误为 `ok:false`。JSON 动作失败时仍尽量保留有效的结构化输出（例如脚本 `error.partial`）于 `data`，但外层 `ok/complete` 仍为 false；非法 JSON/UTF-8 不能作为成功结果。
+动作结果另含 `exitCode`、`signal`、`status`、`stderr`、`complete`、`truncated` 和 `outcome`，并保留原始退出码。例如 compare-refs 的退出码 1 表示 `ok:true, status:"different"`，不是失败。CLI 校验/状态错误与动作声明的退出码 2 都可能返回 2，须按 JSON 区分：partial 为 `ok:true`、`status:"partial"`，并核对 `data.complete`；CLI 错误为 `ok:false`。JSON 动作失败时仍可保留有效结构化输出（如脚本 `error.partial`）于 `data`，但外层 `ok/complete` 为 false；非法 JSON/UTF-8 不算成功。
 
 - `ok` / `complete` 只表示声明的退出与输出协议完成，不等于全量取数、真实业务终态或数据一致。
 - 需要核对脚本自身的覆盖字段、分页限制和实际目标数据。合法空结果不等于权限失败。

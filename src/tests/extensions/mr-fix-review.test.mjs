@@ -290,6 +290,13 @@ test('session shutdown cancels the current child without reporting into a replac
 test('report validation rejects malformed, duplicated and inconsistent claims, and preserves confirmed findings',()=>{
  const data={comments:[{id:1,system:false}]},range={changes:[{id:'1'}]};const value=cleanResult(data,range);const response={status:'completed',result:{kind:'structured',value}};
  assert.equal(evaluateReview(response,data,range,[],[]).incomplete,false);
+ const withResult=next=>({status:'completed',result:{kind:'structured',value:next}});
+ const emptyEvidence=withResult({...cleanResult(data,range),comments:[{noteId:1,relevance:'related',validity:'reasonable',resolution:'satisfied',evidence:[]}]});
+ assert.equal(evaluateReview(emptyEvidence,data,range,[],[]).incomplete,true);
+ const uncertain=withResult({...cleanResult(data,range),uncertainties:[{evidenceGap:'missing',consequence:'risk'}]});
+ assert.match(evaluateReview(uncertain,data,range,[],[]).reason,/待确认风险/);
+ const badPair=withResult({...cleanResult(data,range),comments:[{noteId:1,relevance:'reference-only',validity:'reasonable',resolution:null,evidence:['x']}]});
+ assert.match(evaluateReview(badPair,data,range,[],[]).reason,/评论状态组合不一致/);
  value.comments[0].resolution='unsatisfied';assert.equal(evaluateReview(response,data,range,[],[]).needsWork,true);
  value.checkedChanges.push('1');assert.equal(evaluateReview(response,data,range,[],[]).incomplete,true);
  value.findings.push({severity:'high',path:'app.js',line:1,trigger:'ordinary input',impact:'wrong return value',evidence:['changed return'],fixDirection:'restore contract'});

@@ -49,7 +49,7 @@ toolkit run redmine update --input edit.json --confirm <digest>
 
 `create` + `issue` 创建单个工单，依赖已配置的 `REDMINE_BASE_URL` 和 `REDMINE_API_KEY`。必填 `projectId`、`subject`；可选 `description`（Textile 正文）或 `descriptionFile`（UTF-8 文件，二选一）、`customFieldsFile`（UTF-8 JSON 文件）、`trackerId`、`assignedToId`、`statusId`、`priorityId`、`fixedVersionId`、`parentIssueId`。使用 `customFieldsFile` 时必须指定 `trackerId`。省略的字段由 Redmine 按项目配置处理，不假定默认跟踪类型就是任务。使用已有项目、跟踪类型和用户查询核对 ID；指派给本人时先通过 `read` 查询 `current-user` 获取 ID。
 
-示例 `issue.json`（ID 仅为示例）：
+示例 `issue.json`：
 
 ```json
 {

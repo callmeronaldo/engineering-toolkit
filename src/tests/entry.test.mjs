@@ -90,7 +90,7 @@ test('MR comment guidance removes pre-analysis approval without authorizing edit
   assert(!/未获得用户批准前，不深入分析|不追踪业务调用链|是否批准结合业务代码深入分析/.test(body));
   assert(!body.includes('已有同一快照的完整采集结果时直接复用'));
   assert(body.includes('代码 SHA 相同不能证明评论未变化'));
-  assert.match(body, /再次要求查询当前或最新未解决评论[^\n]*重新调用 `collect`/);
+  assert.match(body, /再次要求查询当前或最新未解决评论[^\n]*重新调用 `mr-collect`/);
   for (const rule of [
     '分析评论已包含必要的代码阅读', '不修改代码、不发布回复',
     '不重复询问是否允许读代码或修复', '不能仅以“不是 bug”拒绝',
