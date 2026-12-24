@@ -18,7 +18,7 @@
 - `SKILL.md` 说明适用场景、入口选择和公共约束。具体流程放在 `references/`，写明输入、输出、授权边界和停止条件。
 - 公共规则只维护一份，其他文档按需引用。不要将单次任务的临时要求固化为通用规则。
 
-详细约定见[架构说明](docs/architecture.md)、[工具接入规范](docs/tools/authoring.md)和 [CLI 契约](docs/cli.md)。文档遵循[写作与格式规范](src/skills/engineering-toolkit/references/document-format.md)：语义清楚时使用简洁写法，删除重复说明和可从上下文推断的括号标注。
+详细约定见[架构说明](docs/architecture.md)、[工具接入规范](docs/tools/authoring.md)和 [CLI 契约](docs/cli.md)。文档遵循[写作与格式规范](src/skills/engineering-toolkit/references/document-format.md)：语义清楚时使用简洁写法，不写重复说明，不使用可从上下文推断的括号标注。
 
 ## 命名
 
