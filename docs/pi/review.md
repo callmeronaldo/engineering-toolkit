@@ -1,4 +1,4 @@
-# Pi MR 修复独立审核（可选插件）
+# Pi MR 修复独立审核插件
 
 在 MR 评论修复并创建本地 commit 后，执行 `/mr-fix-review` 即可让独立 reviewer 核对本地未推送的累计变化。插件直接调用 toolkit 和 pi-subagents，不要求主 Agent 启动子代理，不继承主会话的对话和推理，也不自动修改代码。
 
@@ -43,7 +43,7 @@
 
 `--notes` 仅标注重点评论，不裁剪完整讨论。`--prompt <text>` 适用于所有模式，把其后的全部文本作为补充审核要求注入 reviewer；必须放在参数末尾，最多 16000 字符，不改变证据范围、只读限制和结构化输出约束。默认范围也可能包含非本次修复的未推送提交，有这种情况应明确指定范围。多个匹配 MR 时选择目标；不能核对身份、历史分叉或没有待审核差异时停止，不自动 fetch/pull、rebase 或改用最后一个 commit。MR 模式仅支持同项目 MR、当前源分支、线性提交范围，不支持跨项目 fork、partial clone 和 detached HEAD。`--repo` 指定 GitLab 项目并继续自动定位 MR；`--mr` 直接指定 MR。无 remote 时两者均可查询，以当前本地分支名核对源分支，并核对实际 MR head 与本地提交历史，不添加 remote 或下载对象。有 remote 时仍须匹配项目；SSH 远端需能明确映射至 HTTPS 项目地址。
 
-### 本地审核（提交与分支范围）
+### 本地审核
 
 ```text
 /mr-fix-review --commit HEAD

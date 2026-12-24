@@ -43,7 +43,7 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 共用状态选择规则�
 - `redmine` 提供创建 Task、创建 Bug、工单分析、回复起草和 Wiki 测试方案工作流。底层按 `read`、`create`、`update`、`delete` 和 JSON 的 `resource` 选择操作。写入须预览并取得批准。
 - `personal-work merged-stats` 统计已核实合入事件的主线前后差异；合入时间、事件归属和来源覆盖仍须另行核实。`redmine read` 的 `activity-log` 必须指定时区，结果仅覆盖当前指派且可见的工单。
 
-## Pi MR 修复独立审核（可选）
+## Pi MR 修复独立审核
 
 在 MR 评论修复并提交后，手动执行 `/mr-fix-review`。插件根据当前分支定位 MR，采集全部可见评论和讨论，审查远端 MR head 到本地 HEAD 的累计差异，并通过 pi-subagents 启动 fresh-context 只读 reviewer。结果返回原会话，不自动修复、squash、push 或回复评论。没有 Git remote 时可用 `--repo <项目 URL>` 或 `--mr <MR URL>`；本地提交或分支范围用 `/mr-fix-review --commit <ref>[,<ref>...]` 或 `/mr-fix-review --local`（默认比较当前分支 upstream 与 HEAD），不查询 GitLab；可用 `--prompt <text>` 末尾注入补充审核要求。
 

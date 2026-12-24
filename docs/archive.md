@@ -98,7 +98,7 @@ Group 是唯一版本记录的结构计数，不是工作量或贡献量。
 
 | 字段 | 语义与约束 |
 | --- | --- |
-| instance（顶层） | 索引实例别名，非运行 ID |
+| 顶层 instance | 索引实例别名，非运行 ID |
 | sources | 非空有序数组，执行顺序与配置一致 |
 | id | 本次运行内唯一文件名标识，字母或数字开头，后续允许字母数字下划线连字符，最多 80 字符，保留 index |
 | type | redmine / gitlab / pi / file；选择受审查的注册项 |
@@ -154,7 +154,7 @@ archive/collect 接收计划并返回最终索引结果。
 add 对新的 activity_id + revision 返回 true，对完全重复版本返回 false；
 Source 不依赖返回值，索引和统计使用该返回值计数。
 
-## 6. 持久化数据契约（Activity Archive v1）
+## 6. Activity Archive v1 持久化数据契约
 
 持久化格式以 [Activity Archive v1](../src/tools/personal-work/references/activity-archive.md) 为唯一契约，涵盖 Activity/Manifest 字段、身份与 revision 公式、DingTalk 约束及外部生产者要求。本文只保留归档与索引的设计约束：
 
@@ -192,7 +192,7 @@ sequenceDiagram
     Plan-->>CLI: 计划及依赖
     Note over CLI: 预览并确认
     CLI->>Collect: 执行已确认请求
-    loop 内置来源（顺序）
+    loop 按顺序处理内置来源
         Collect->>Writer: collect(source, output)
         Writer->>Source: collect(sink)
         loop 可读取记录
@@ -257,7 +257,7 @@ scope.groups 按 [source, instance, project, type] 分组，records 为唯一版
 partial 指存在有效 Manifest 且 complete=false，不新增状态字段。
 归档动作退出码约定：
 - 0：完整结束，Manifest complete=true；
-- 2：已写出有效 Manifest，但 complete=false（partial）；
+- 2：已写出有效 Manifest，但 complete=false；
 - 非零且非 2（当前配置/致命失败为 1）：fatal，不视为已声明的 complete/partial 结果。
 该约定约束归档动作脚本的退出码。通过 Toolkit CLI 调用时，父进程在启动前
 拒绝配置或授权错误，按 CLI 校验错误退出 2 且不创建输出。

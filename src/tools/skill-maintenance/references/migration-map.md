@@ -4,7 +4,7 @@
 
 | 模块 | 推荐类型 | 迁移关注点 |
 | --- | --- | --- |
-| 项目知识模块（可选） | `knowledge-reference` | 已有资料优先保留渐进式披露，不机械重排正文 |
+| 项目知识模块 | `knowledge-reference` | 可选；已有资料优先保留渐进式披露，不机械重排正文 |
 | `development` | `workflow` | 明确阶段进入条件、授权点、验证门和失败回退；`log-query` 入口保留默认查询路径，平台长命令可按需拆入参考资料 |
 | `gitlab` | `tool-adapter` | 保留只读边界，补充返回和错误处理契约；`query` 入口保持只读查询约束 |
 | `plan-review` | `review-writer` | 保留可行性结论和问题格式，补模板元数据 |
