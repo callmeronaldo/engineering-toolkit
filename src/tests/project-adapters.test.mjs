@@ -21,11 +21,9 @@ test('generic development guidance works in a second project without an adapter'
   for (const id of ['code', 'api-test', 'development', 'git', 'mr', 'redmine', 'personal-work']) {
     const result = call('skill', id, '--json');
     assert.equal(result.status, 0, id);
-    const index = result.data.content.indexOf('\n---\nname:');
-    const body = result.data.content.slice(index);
-    assert.match(body, new RegExp(`^\\n---\\nname: ${id}\\n`));
-    assert.doesNotMatch(body, /fixture-project|example-corp|example-agent|example-server/i, id);
-    assert.doesNotMatch(result.data.content.slice(0, index).replaceAll(projectRoot, '<toolkit-root>'), /fixture-project|example-corp|example-agent|example-server/i, id);
+    assert(!result.data.content.includes('\n---\nname:'));
+    assert.doesNotMatch(result.data.content, /fixture-project|example-corp|example-agent|example-server/i, id);
+    assert.doesNotMatch(result.data.content.replaceAll(projectRoot, '<toolkit-root>'), /fixture-project|example-corp|example-agent|example-server/i, id);
   }
   assert.equal(call('skill', 'example-app-project', '--json').error.code, 'NOT_FOUND');
   const source = path.join(root, 'main.cpp'); fs.writeFileSync(source, 'int main() {}\n');

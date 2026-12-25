@@ -31,7 +31,7 @@ test('code module exposes C++ guidance and preserves registration and disable bo
   assert.equal(s.call(['info','code']).data.enabled,false);
   assert.equal(s.call(['enable','code']).status,0);
   const skill=s.call(['skill','code','--json']).data;
-  assert.match(skill.content,/^name: code$/m);assert(skill.content.includes('不代表执行'));
+  assert(!skill.content.startsWith('---\n'));assert(!/^name: /m.test(skill.content));assert(skill.content.includes('不代表执行'));
   const resources=s.call(['resources','code']).data;assert(resources.includes('scripts/compile-db.py'));
   for(const name of ['style','shell-tools','static-check']){
     const result=s.call(['resource','code',`references/cpp/${name}.md`,'--json']);

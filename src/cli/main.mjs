@@ -75,8 +75,11 @@ function printable(value) {
 function detailLines(name, value, indent = '') {
   const label = `${indent}${printable(name)}:`;
   if (value === null) return [`${label} (none)`];
-  if (Array.isArray(value)) return value.length
-    ? [label, ...value.map(item => `${indent}  - ${printable(item)}`)] : [`${label} (none)`];
+  if (Array.isArray(value)) {
+    if (!value.length) return [`${label} (none)`];
+    if (value.every(item => !object(item))) return [`${label} ${value.map(printable).join(', ')}`];
+    return [label, ...value.map(item => `${indent}  - ${printable(item)}`)];
+  }
   if (object(value)) {
     const entries = Object.entries(value);
     return entries.length ? [label, ...entries.flatMap(([key, item]) => detailLines(key, item, `${indent}  `))] : [`${label} (none)`];
@@ -115,6 +118,15 @@ function fullInfo(view, tool, selection = []) {
   const dependencies = Object.fromEntries(details.actions.map(name => [name, dependenciesOf(definition.actions[name])]));
   return { ...details, definition, dependencies };
 }
+function actionInfo(view, tool, selection) {
+  const details = summary(view, tool);
+  const actions = [...new Set(selection)];
+  const definition = { version: tool.definition.version,
+    actions: Object.fromEntries(actions.map(name => [name, actionContract(tool.definition, name)])) };
+  const dependencies = Object.fromEntries(actions.map(name => [name, dependenciesOf(definition.actions[name])]));
+  return { id: details.id, title: details.title, available: details.available, reason: details.reason,
+    digest: details.digest, actions, definition, dependencies };
+}
 function indexInfo(view, tool) {
   const details = summary(view, tool);
   const { definition } = tool;
@@ -126,7 +138,7 @@ function indexInfo(view, tool) {
   const dependencies = Object.fromEntries(details.actions.map(name => [name, dependenciesOf(definition.actions[name])]));
   return { ...details, definition: index, dependencies };
 }
-function infoText(data) {
+function infoText(data, full = false) {
   const { definition } = data;
   const actionText = action => {
     if (Array.isArray(action.variants)) return action;
@@ -135,9 +147,13 @@ function infoText(data) {
   };
   const fields = {
     Tool: data.id, Name: data.title, Status: data.available ? 'Available' : `Unavailable: ${data.reason}`,
-    Registered: data.registered, Enabled: data.enabled, Description: data.description,
-    Source: data.source, Directory: data.root, 'SHA-256': data.digest, 'Manual only': data.manualOnly,
-    Requires: data.requires, Skill: data.skill,
+    ...(data.registered !== undefined && { Registered: data.registered, Enabled: data.enabled }),
+    ...(data.description !== undefined && { Description: data.description }),
+    ...(data.source !== undefined && { Source: data.source }),
+    ...(full && { Directory: data.root }), 'SHA-256': data.digest,
+    ...(data.manualOnly !== undefined && { 'Manual only': data.manualOnly }),
+    ...(data.requires !== undefined && { Requires: data.requires }),
+    ...(data.skill !== undefined && { Skill: data.skill }),
     ...(definition.entries && { Entries: definition.entries }),
     ...(definition.resources && { Resources: definition.resources }),
     Actions: Object.fromEntries(Object.entries(definition.actions).map(([name, action]) => [name, actionText(action)])),
@@ -173,12 +189,15 @@ function inputValue(file) {
   try { return JSON.parse(data.toString('utf8')); }
   catch { throw new ToolkitError('INPUT', 'stdin must contain one JSON value'); }
 }
+function stripFrontmatter(text) {
+  return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, '');
+}
 function skillContent(tool, stateFile, entry) {
   check(tool.definition.skill, 'RESOURCE', 'This tool has no Skill; use info for its actions');
   const skill = inside(tool.root, tool.definition.skill);
   const base = path.dirname(skill);
   const toolkitPath = path.join(projectRoot, 'toolkit');
-  let body = fs.readFileSync(skill, 'utf8');
+  let body = stripFrontmatter(fs.readFileSync(skill, 'utf8'));
   if (entry !== undefined) {
     check(Object.hasOwn(tool.definition.entries ?? {}, entry), 'RESOURCE', `Unknown entry: ${entry}`);
     const resource = tool.definition.entries[entry].resource;
@@ -406,8 +425,8 @@ export async function main(argv = process.argv.slice(2)) {
   if (command === 'info') {
     check(!(options.full && args.length > 1), 'USAGE', '--full cannot be combined with action selection');
     const data = options.full ? fullInfo(view, tool)
-      : args.length > 1 ? fullInfo(view, tool, args.slice(1)) : indexInfo(view, tool);
-    if (options.json) json(data, options.pretty); else process.stdout.write(infoText(data));
+      : args.length > 1 ? actionInfo(view, tool, args.slice(1)) : indexInfo(view, tool);
+    if (options.json) json(data, options.pretty); else process.stdout.write(infoText(data, options.full));
   } else if (command === 'skill') {
     const data = skillContent(tool, stateFile, args[1]);
     if (options.json) json(data, options.pretty); else process.stdout.write(data.content + '\n');
