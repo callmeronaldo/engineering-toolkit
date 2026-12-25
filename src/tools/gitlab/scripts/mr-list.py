@@ -21,9 +21,9 @@ def main():
     if args.per_page:
         command += ["--per-page", args.per_page]
     result = subprocess.run(command, capture_output=True, text=True)
+    if result.stderr:
+        sys.stderr.write(result.stderr)
     if result.returncode != 0:
-        if result.stderr:
-            sys.stderr.write(result.stderr)
         return result.returncode
     try:
         data = json.loads(result.stdout)
@@ -34,6 +34,12 @@ def main():
         fields = [name.strip() for name in args.fields.split(",") if name.strip()]
         if not fields:
             print("fields must list at least one key", file=sys.stderr)
+            return 1
+        items = data if isinstance(data, list) else [data]
+        known = {key for item in items if isinstance(item, dict) for key in item}
+        unknown = [name for name in fields if name not in known] if known else []
+        if unknown:
+            print(f"unknown fields: {', '.join(unknown)}", file=sys.stderr)
             return 1
         if isinstance(data, list):
             data = [{key: value for key, value in item.items() if key in fields}

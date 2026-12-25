@@ -31,6 +31,9 @@ test('mr-list keeps glab output by default and projects requested fields', t => 
   const bad = run(['--fields', ' , ']);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /fields/);
+  const unknown = run(['--fields', 'iid,titel']);
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /unknown fields: titel/);
 });
 
 test('mr-list propagates glab failures and invalid JSON', t => {

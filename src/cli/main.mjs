@@ -229,7 +229,7 @@ export async function main(argv = process.argv.slice(2)) {
     check(view.tools.has(args[0]), 'INVALID', 'Cannot enable a missing/invalid tool');
     const tool = findTool(view, args[0]);
     const data = fullInfo(view, tool);
-    process.stderr.write(`State: ${printable(stateFile)}\nRegistered SHA-256: ${entry.digest}\n${infoText(data)}\nReview the source in Directory above. Type yes to trust and enable this exact version: `);
+    process.stderr.write(`State: ${printable(stateFile)}\nRegistered SHA-256: ${entry.digest}\n${infoText(data, true)}\nReview the source in Directory above. Type yes to trust and enable this exact version: `);
     const input = createInterface({ input: process.stdin, terminal: false });
     let answer;
     try {

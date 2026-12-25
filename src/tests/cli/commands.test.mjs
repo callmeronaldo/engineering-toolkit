@@ -438,6 +438,7 @@ sys.exit(child.wait(timeout=5))
   assert(rejected.output.includes('"code":"CONFIRMATION"'));
   assert(rejected.output.includes(s.state));
   assert(rejected.output.includes(p.folder));
+  assert(rejected.output.includes(`Directory: ${p.folder}`));
   assert(rejected.output.includes(digest));
   assert(rejected.output.includes('parameters:'));
   assert(rejected.output.includes('text:'));

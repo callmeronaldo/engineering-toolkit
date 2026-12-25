@@ -39,4 +39,3 @@
 - 发送日志不保存建议的原文或替换内容；这些内容只在查询/发布结果中提供。
 
 参考：[GitLab 建议修改](https://docs.gitlab.com/user/project/merge_requests/reviews/suggestions/)及 [Discussions API](https://docs.gitlab.com/api/discussions/)。
-
