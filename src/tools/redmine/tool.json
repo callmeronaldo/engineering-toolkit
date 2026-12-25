@@ -21,6 +21,7 @@
     "references/analyze-issue.md",
     "references/draft-reply.md",
     "references/issue-writes.md",
+    "references/issue-writes/create.md",
     "references/textile.md",
     "package.json",
     "history-export.mjs",
