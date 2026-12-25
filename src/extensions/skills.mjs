@@ -51,8 +51,7 @@ export default function toolkitSkills(pi) {
         fs.mkdirSync(folder, { mode: 0o700 });
         const file = path.join(folder, 'SKILL.md');
         const label = details.title.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
-        const tasks = entry ? '' : Object.keys(details.entries).join(', ');
-        const description = `${label} (Engineering toolkit: ${id}${entry ? ` ${entry}` : ''})${tasks ? ` — ${tasks}` : ''}`.slice(0, 1024);
+        const description = `${label} (Engineering toolkit: ${id}${entry ? ` ${entry}` : ''})`.slice(0, 1024);
         fs.writeFileSync(file, `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\ndisable-model-invocation: true\n---\n\n# Engineering toolkit\n\nThis is a proxy entry. If the module instructions were not loaded, stop and ask the user to reload Pi. Do not run module scripts directly.\n`, { mode: 0o600, flag: 'wx' });
         next.set(name, { id, entry, file });
       }
