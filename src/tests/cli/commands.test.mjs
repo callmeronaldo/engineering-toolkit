@@ -62,7 +62,8 @@ test('first use is non-mutating; explicit init enables exactly 10 complete skill
     const skill = s.invoke(['skill',tool.id,'--json']);
     assert.equal(skill.status, 0, JSON.stringify(skill.output));
     assert(skill.data.content.includes('不代表执行'));
-    assert.match(skill.data.content, new RegExp(`^name: ${tool.id}$`, 'm'));
+    assert(!skill.data.content.startsWith('---\n'));
+    assert(!/^name: /m.test(skill.data.content));
     assert.equal(skill.data.toolkitPath, executable);
     assert.equal(skill.data.stateFile, s.state);
     assert(skill.data.content.includes(JSON.stringify(s.state)));
@@ -116,10 +117,10 @@ test('list and info default to readable text and keep JSON available', t => {
   for (const part of ['Tool: code', 'Status: Unavailable:', 'SHA-256:', 'Actions:', 'find-compile-db:', 'effect: read', 'Missing dependencies:']) {
     assert(info.stdout.includes(part), part);
   }
-  assert.doesNotMatch(info.stdout, /Resources:|required: true/);
+  assert.doesNotMatch(info.stdout, /Resources:|required: true|Directory:/);
   assert.match(info.stdout, /^[\x20-\x7e\n]*$/);
   const fullText = s.raw(['info','code','--full']);
-  for (const part of ['Resources:', 'required: true']) assert(fullText.stdout.includes(part), part);
+  for (const part of ['Resources:', 'required: true', 'Directory:']) assert(fullText.stdout.includes(part), part);
   assert.equal(s.invoke(['list','--json']).data.tools.length, 11);
   assert.equal(s.invoke(['info','code','--json']).data.definition.actions['find-compile-db'].effect, 'read');
   assert(!Object.hasOwn(s.invoke(['info','code','--json']).data.definition.actions['find-compile-db'], 'parameters'));
@@ -210,6 +211,8 @@ test('info ID ACTION scopes the contract without running or enabling the action'
   const single = s.invoke(['info', 'redmine', 'read.issue']).data;
   assert.equal(single.available, false);
   assert.equal(single.digest, full.digest);
+  assert(!Object.hasOwn(single, 'root'));
+  assert(!Object.hasOwn(single, 'description'));
   assert.deepEqual(single.actions, ['read.issue']);
   assert(!Object.hasOwn(single.definition, 'resources'));
   const text = s.raw(['info', 'redmine', 'read.issue']);
@@ -435,6 +438,7 @@ sys.exit(child.wait(timeout=5))
   assert(rejected.output.includes('"code":"CONFIRMATION"'));
   assert(rejected.output.includes(s.state));
   assert(rejected.output.includes(p.folder));
+  assert(rejected.output.includes(`Directory: ${p.folder}`));
   assert(rejected.output.includes(digest));
   assert(rejected.output.includes('parameters:'));
   assert(rejected.output.includes('text:'));

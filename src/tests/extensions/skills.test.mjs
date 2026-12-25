@@ -164,7 +164,9 @@ test('declared sub-entries load their own and parent guidance and recheck curren
     assert(selected.text.startsWith(`<skill name="${name}" location="${file}">`), name);
     assert.equal(selected.text.split(guide).length, 2, name);
     assert(selected.text.includes(`已附 ${details.resource}`), name);
-    assert(selected.text.includes(fs.readFileSync(path.join(f.root, 'src/tools', tool.id, 'SKILL.md'), 'utf8')), name);
+    const parent = fs.readFileSync(path.join(f.root, 'src/tools', tool.id, 'SKILL.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n+/, '');
+    assert(selected.text.includes(parent), name);
+    assert(!selected.text.includes('\n---\nname:'), name);
     assert(selected.text.includes('# Toolkit 调用约定'), name);
     assert(selected.text.includes(`子入口资料基准目录：${path.dirname(path.join(f.root, 'src/tools', tool.id, details.resource))}`), name);
     assert(selected.text.endsWith('</skill>\n\n task'), name);

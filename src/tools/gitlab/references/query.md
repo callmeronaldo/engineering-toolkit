@@ -45,6 +45,8 @@ glab api --method GET --hostname "$GITLAB_HOST" version
 
 只需已授权单个 MR 的评论元数据时，`mr-collect` 输入可加 `"evidence":true`。查询范围不变，外层 `data` 直接是评论证据对象，不再有脚本的 `data.ok` 或 `data.data` 包装：`data.records` 只含评论 ID、讨论 ID、作者 ID、时间与状态，不含正文；`period` 为 `null`，不自动按人或时间过滤，另核作者和事件时间。检查 `data.coverage.complete`、`data.errors` 和 `data.identity`；失败时退出码非零，仍返回同样的扁平证据对象，记录只能作为部分证据。审阅和发布仍用默认格式。
 
+`toolkit run gitlab mr-list` 默认返回 glab 的一页原始 MR 对象。只需列表信息时在输入中加 `fields`（逗号分隔字段名，如 `"fields":"iid,title,state,source_branch,target_branch,web_url"`），输出仅保留所列字段，字段名须出现在返回对象中，否则报错；省略时保持原始输出。
+
 默认采集会核对返回身份、按 note ID 合并评论并复查快照。核对 CLI 外层 `ok`、脚本 `data.ok`、业务 `data.data.complete` 与各来源状态；失败时保留 `data.error.partial`，不把部分分页当作完整结果。评论在多次请求间可能变化，结果不保证原子快照；输出含正文，按私有资料管理。只读采集不依赖或启用 `mr review` 发布模块。
 
 ## 查询命令

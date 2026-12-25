@@ -47,7 +47,7 @@ test('all 11 portable snapshots have declared local references and no copied pri
       }
     }
   }
-  assert.equal(resources,73);
+  assert.equal(resources,77);
 });
 
 test('bundled action guidance uses the CLI instead of direct script invocation',()=>{
@@ -65,7 +65,7 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   assert.deepEqual(bug.match(/^h2\. .+$/gm),['h2. 一、Bug 现象','h2. 二、Bug 重现步骤','h2. 三、日志','h2. 四、测试环境']);
   assert.match(bug,/同一失败构建/);
   assert.match(bug,/预览并取得批准/);
-  const writes=text('src/tools/redmine/references/issue-writes.md');
+  const writes=text('src/tools/redmine/references/issue-writes.md')+text('src/tools/redmine/references/issue-writes/create.md');
   for(const name of ['create','update','delete']) {
     assert(writes.includes(`toolkit run redmine ${name} --input`));
   }
@@ -83,9 +83,11 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   assert(description.includes('toolkit run mr compare-refs'));
   assert(!description.includes('bash <skill-dir>/scripts/'));
   const summary=text('src/tools/personal-work/references/summary.md');
-  assert(summary.includes('toolkit run personal-work merged-stats'));
-  assert(summary.includes('sourceCoverage: not-verified'));
-  assert(!summary.includes('git log --author='));
+  const mainline=text('src/tools/personal-work/references/summary/mainline.md');
+  assert(mainline.includes('toolkit run personal-work merged-stats'));
+  assert(mainline.includes('sourceCoverage: not-verified'));
+  assert(!summary.includes('git log --author=') && !mainline.includes('git log --author='));
+  assert(summary.includes('references/summary/mainline.md') || summary.includes('summary/mainline.md'));
   const rebase=text('src/tools/git/references/rebase.md');
   for(const field of ['expectedBranch','expectedBase','expectedOriginal','expectedSemantic']) assert(rebase.includes(field),field);
   assert(redmine.includes('当前指派') && redmine.includes('timezone'));

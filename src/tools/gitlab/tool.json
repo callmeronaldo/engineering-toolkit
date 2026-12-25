@@ -19,6 +19,7 @@
     "references/query.md",
     "references/comment.md",
     "scripts/mr.py",
+    "scripts/mr-list.py",
     "history-export.mjs",
     "source.mjs"
   ],
@@ -83,14 +84,9 @@
       "script": "scripts/mr.py"
     },
     "mr-list": {
-      "description": "Query one page of merge requests for a specified project; not complete history",
-      "program": "glab",
-      "args": [
-        "mr",
-        "list",
-        "--output",
-        "json"
-      ],
+      "description": "Query one page of merge requests for a specified project; not complete history; optional fields keeps only listed keys",
+      "program": "python3",
+      "args": [],
       "parameters": {
         "repo": {
           "type": "string",
@@ -110,16 +106,24 @@
           "flag": "--per-page",
           "min": 1,
           "max": 100
+        },
+        "fields": {
+          "type": "string",
+          "required": false,
+          "flag": "--fields"
         }
       },
       "effect": "read",
       "output": "json",
-      "commands": [],
+      "commands": [
+        "glab"
+      ],
       "environment": [],
       "timeoutMs": 60000,
       "exitCodes": {
         "0": "success"
-      }
+      },
+      "script": "scripts/mr-list.py"
     },
     "history-export": {
       "description": "Export authorized project MR, issue, discussion and commit history without date filters",

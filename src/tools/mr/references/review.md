@@ -68,7 +68,7 @@
 <!-- BODY END <评论ID> -->
 ```
 
-只发送标记之间的原文，保留换行；标记冲突则换 ID，边界不明不得发布。需要可应用替换时先读 `toolkit resource mr references/review/script-usage.md`，用新侧行内 `suggestion`，不自动应用。`review-comment/approved.md` 缺失时只建空清单；保留人工内容，不自行复制草稿为批准项。
+只发送标记之间的原文，保留换行；标记冲突则换 ID，边界不明不得发布。需要可应用替换时先读 `toolkit resource mr references/review/suggestions.md`，用新侧行内 `suggestion`，不自动应用。`review-comment/approved.md` 缺失时只建空清单；保留人工内容，不自行复制草稿为批准项。
 
 文件、编辑和摘要均不是批准。仅批准正文不发送；用户核对精确目标、快照、位置、类型和正文后，可一次明确批准必要本地记录和发送。必须按批准与发布流程预览、核验凭据和发送记录，不绕过防重发检查。发布评论不授权批准 MR、合并或解决讨论。
 
