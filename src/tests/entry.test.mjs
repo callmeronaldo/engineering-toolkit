@@ -67,12 +67,15 @@ test('npm test discovers root and nested test files', t => {
 });
 
 test('entry explains source trust recovery without bypassing approval or Pi state', () => {
+  const usage = text('src/skills/engineering-toolkit/references/usage.md');
+  assert(entry.includes('references/usage.md'));
+  const guidance = `${entry}\n${usage}`;
   for (const text of [
     'toolkit 管理', '.local/pi-adapter.json', 'Pi 进程环境', '无法还原旧源码',
     'enable <id> --review', '用户明确批准目标状态、模块和已审核的当前摘要',
     'enable <id> --trust <已批准的当前摘要>', '不得自行将获取的摘要当作用户批准',
     '核对 `available`', '`/reload`', '不直接运行模块脚本',
-  ]) assert(entry.includes(text), text);
+  ]) assert(guidance.includes(text), text);
 });
 
 test('known local tasks do not need registry listing or repeated approval', () => {

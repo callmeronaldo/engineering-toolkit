@@ -6,7 +6,7 @@
 
 - CLI 优先用 `--state`；否则 CLI 和 Pi 按 `TOOLKIT_STATE`、`.local/pi-adapter.json`、包内 `.local/toolkit-state.json` 的顺序选择状态。本轮始终使用同一状态。
 - Pi 扩展读取 Pi 进程环境中的 `TOOLKIT_STATE`；执行命令的 shell 环境或 `shellCommandPrefix` 可能不同。无法确定实际状态时先核实，不自行切换状态。
-- `list` 默认输出英文文本；机器调用加 `--json`。`info <id>` 默认返回摘要和动作索引，`info <id> <action>` 返回动作契约，`info <id> --full` 返回完整定义。
+- `list` 默认输出英文文本；机器调用加 `--json`。`info <id>` 默认返回摘要和动作索引，`info <id> <action>` 返回动作契约，`info <id> --full` 返回完整定义。需要 `toolkitPath`、`stateFile` 时加 `--json`。
 - `list`、`info`、`skill`、`resource` 默认输出文本，其他命令与 CLI 错误输出 JSON。JSON 默认紧凑，`--pretty` 启用缩进；错误 JSON 始终紧凑。`skill` 与 `resource --json` 附加元数据字段。
 - 不可用原因用 `toolkit --state <状态路径> list --json` 或 `toolkit --state <状态路径> info <id> --json` 核对。
 - 已启用的内置模块使用当前源码，修改后无需重新信任，也不会自动停用；外部模块源码变化后停用，须重新审核信任。新版本或源码改动的审查仍由操作者负责。
@@ -15,7 +15,7 @@
 ## 启停与信任审核
 
 1. 核对模块、状态、来源及当前摘要，审阅源码和相对可信基线的变化并向用户说明。
-2. 交互终端用户审核后可运行 `toolkit enable <id> --review` 并自行确认。
+2. 交互终端用户审核后可运行 `toolkit enable <id> --review` 自行确认。
 3. 非交互环境只有在用户明确批准目标状态、模块和已审核的当前摘要并授权执行后，才可用 `toolkit enable <id> --trust <已批准的当前摘要>`；不得自行将获取的摘要当作用户批准。
 4. 完成后核对 `available`；代理未注册或注册信息变化时在 Pi 中执行 `/reload`。完整契约见 [CLI 文档](../../../../docs/cli.md#新增启停与移除)。
 
