@@ -5,7 +5,7 @@
 ## 写入前
 
 1. 读取 `toolkit skill redmine` 和 `toolkit info redmine create.time-entry`（已读且仍适用则复用）。核对目标实例、账号以及逐条展示并获批准的日期、Issue、活动、小时和完整备注。任一内容改变后重新核对整批，不能沿用旧批准。活动查询失败时须说明限制并取得针对明细的新确认。
-2. 对整批做无写入校验：`spentOn` 是期间内有效日期，`issueId`、`activityId` 属于目标实例，`hours` 为正数，`comments` 非空。核对每日与周合计。使用结构化 JSON 和参数数组，不用 `eval` 拼命令。
+2. 对整批做无写入校验：`spentOn` 是期间内有效日期，`issueId`、`activityId` 属于目标实例，`hours` 为正数，`comments` 非空且按通用工程入口的 `references/published-content-format.md` 用一句短句说明实际产出，不写过程流水。核对每日与周合计。使用结构化 JSON 和参数数组，不用 `eval` 拼命令。
 3. 用 `toolkit run redmine read --input period.json`（`"resource":"time-report"`）重查同一身份和期间，核对外层 `ok`、`complete` 和 `data.complete`。认证、网络或分页失败均停止；新增记录与批次冲突则先重新确认。
 
 ## 逐条提交
