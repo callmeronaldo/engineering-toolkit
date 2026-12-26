@@ -63,6 +63,7 @@ CLI 可用 `--state` 指定状态；否则 CLI 与 Pi 按 `TOOLKIT_STATE`、套�
 ## 文档
 
 - [文档写作与格式规范](src/skills/engineering-toolkit/references/document-format.md)
+- [对外发布正文格式](src/skills/engineering-toolkit/references/published-content-format.md)
 - [本机 KeePass 凭据](src/skills/engineering-toolkit/references/keepass-credentials.md)
 - [模块名称、唯一 ID 与状态迁移](docs/migration/modules.md)
 - [CLI 使用与安全边界](docs/cli.md)

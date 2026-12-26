@@ -169,3 +169,26 @@ test('generic review, test-plan and work-summary guidance do not hard-code proje
   assert(summary.includes('classificationId'));
   assert(summary.includes('不通过原始 API 读取'));
 });
+
+test('published content guidance points to one shared format reference',()=>{
+  const guide=file=>fs.readFileSync(path.join(projectRoot,file),'utf8');
+  const sharedPath='src/skills/engineering-toolkit/references/published-content-format.md';
+  const shared=guide(sharedPath);
+  for(const rule of ['结论前置','35 字','嵌套列表','需确认：','交付前检查']) assert(shared.includes(rule),rule);
+  assert(guide('src/skills/engineering-toolkit/references/document-format.md').includes('[对外发布正文格式](published-content-format.md)'));
+  assert(guide('src/skills/engineering-toolkit/SKILL.md').includes('[对外发布正文格式](references/published-content-format.md)'));
+  for(const file of [
+    'src/tools/gitlab/references/comment.md',
+    'src/tools/mr/references/comments.md',
+    'src/tools/mr/references/review.md',
+    'src/tools/mr/references/description.md',
+    'src/tools/redmine/SKILL.md',
+    'src/tools/redmine/references/draft-reply.md',
+    'src/tools/redmine/references/create-task.md',
+    'src/tools/redmine/references/create-bug.md',
+    'src/tools/redmine/references/create-plan.md',
+    'src/tools/redmine/references/issue-writes.md',
+    'src/tools/personal-work/references/timesheet.md',
+    'src/tools/personal-work/references/timesheet/registration.md',
+  ]) assert(guide(file).includes('references/published-content-format.md'),file);
+});

@@ -12,7 +12,7 @@ metadata:
 
 已知子任务直接用 `toolkit skill <id> <entry>`，一次获取共同约束和专项指引，不必先读父模块；补充或直接读取已声明资源用 `toolkit resource`。Pi 菜单列出可用模块和子入口；不提供旧模块名称的兼容承诺。
 
-撰写、改写或评审技术文档、方案、分析报告、操作指引或复盘记录时，先读[文档写作与格式规范](references/document-format.md)；优先保留用户指定格式和业务模块的必填项。
+撰写、改写或评审技术文档、方案、分析报告、操作指引或复盘记录时，先读[文档写作与格式规范](references/document-format.md)。起草 GitLab 评论或回复、MR 描述、Redmine 工单、回复或测试方案、工时备注等对外发布正文时，先读[对外发布正文格式](references/published-content-format.md)。优先保留用户指定格式和业务模块的必填项。
 
 ## 按任务选择一个入口
 
