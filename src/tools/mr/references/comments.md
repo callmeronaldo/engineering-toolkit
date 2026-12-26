@@ -14,7 +14,7 @@
 ## 约束
 
 - 查询 GitLab 时保持只读；不得解决讨论、批准或修改 MR。
-- 需要发布评论或回复时，读取 `toolkit skill gitlab comment`，核对目标及完整正文，复用本轮已明确同意发布的授权；缺少批准时先展示并取得同意。分析或修复授权不等于发布授权。新建行内审阅评论仍走 MR 审阅的发布流程。
+- 需要起草或发布回复时，按通用工程入口的 `references/published-content-format.md` 生成正文，并读取 `toolkit skill gitlab comment` 核对目标及完整正文，复用本轮已明确同意发布的授权；缺少批准时先展示并取得同意。分析或修复授权不等于发布授权。新建行内审阅评论仍走 MR 审阅的发布流程。
 - 修改前核实上下文、当前差异和用户允许的范围，保留在途改动。
 - 安全且已获授权的命名、格式或接口偏好可以实施，不能仅以“不是 bug”拒绝；有契约、兼容性或并发冲突时说明证据与替代方案。
 - C/C++ 检索前读取 `toolkit resource code references/cpp/shell-tools.md`，修改前读取 `toolkit resource code references/cpp/style.md`；公共 API、模块边界和项目惯例按需查阅 目标项目规范及已启用的适配资料。

@@ -20,7 +20,7 @@ metadata:
 | 起草或修订已有工单的回复，包括请求复测 | `toolkit resource redmine references/draft-reply.md` | 可直接粘贴的中文 Textile 正文，不发布 |
 | 提交、修改或删除工单，追加或编辑回复 | `toolkit resource redmine references/issue-writes.md` | 核对目标和内容，批准后写入并回读 |
 
-起草工单和回复时，先写接收人需要知道的结论或要执行的操作。只补充影响判断、执行或验收的背景、证据和限制。已知前提不重复，内部核对过程不写入正文。内容简短时直接成段，多个操作逐项列出，不为套用模板拆分标题或插入空行。
+起草工单、测试方案和回复时，正文遵循通用工程入口的 `references/published-content-format.md`；字段、Textile 排版和复测表达按对应指引补充。
 
 已加载对应指引时不重复获取。复杂排版参见 [Textile 语法](references/textile.md)。接口测试转 `api-test`，工时核对和工作总结转 `personal-work`。
 
