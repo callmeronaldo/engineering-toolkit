@@ -229,6 +229,26 @@ test('GitLab explicitly pages all states and finds participation through discuss
   assert.equal(result.rows.at(-1).scope.host,'example.test');
   assert.deepEqual(result.rows.at(-1).scope.authorEmails,['self@example.test']);
 });
+test('GitLab waits through rate limit responses instead of marking coverage partial', async t => {
+  const f=fixture(t), bin=path.join(f.dir,'glab'), marker=path.join(f.dir,'throttled-once');
+  const fake = [
+    '#!'+process.execPath,
+    "const fs=require('fs'); const a=process.argv.slice(2); if(a[0]!=='api') process.exit(2);",
+    "const u=new URL(a[5],'https://example.test/'); const p=u.pathname; const page=Number(u.searchParams.get('page')); let r;",
+    "if(p==='/projects/9') r={id:9}; else if(page>1) r=[];",
+    "else if(p==='/projects/9/merge_requests'&&u.searchParams.get('state')==='all') r=[{id:1,iid:2,state:'merged',author:{id:7},title:'tire',description:'body'}];",
+    "else if(p==='/projects/9/merge_requests/2/discussions'){ if(!fs.existsSync('"+marker+"')){ fs.writeFileSync('"+marker+"','1'); process.stderr.write('glab: HTTP 429\\n'); process.exit(1); } r=[]; }",
+    "else if(p==='/projects/9/issues') r=[];",
+    "else if(p==='/projects/9/repository/commits') r=[];",
+    "else process.exit(3); console.log(JSON.stringify(r));"
+  ].join('\n');
+  fs.writeFileSync(bin,fake,{mode:0o700});
+  const result=await f.run(gitlab,[],{instance:'test',host:'example.test',projectIds:[9],userIds:[7],
+    authorEmails:['self@example.test'],includeText:true},'gitlab-429',
+    {PATH:f.dir+path.delimiter+process.env.PATH,TOOLKIT_GITLAB_RATE_LIMIT_WAIT_MS:'1',TOOLKIT_GITLAB_MIN_GAP_MS:'0'});
+  assert.equal(result.status,0);assert.equal(result.summary.complete,true);
+  assert(result.rows.some(r=>r.entity_type==='mr'&&r.payload.title==='tire'));
+});
 test('Archive inputs reject invalid UTF-8 and source configurations reject invalid fields', async t => {
   const f=fixture(t), root=fs.mkdtempSync(path.join(os.tmpdir(),'archive-utf8-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

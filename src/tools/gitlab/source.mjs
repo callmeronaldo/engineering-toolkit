@@ -22,15 +22,26 @@ export function source(cfg) {
     limitations: ['authorized-projects-visible-history-only', 'non-atomic-pagination', 'no-recovery-of-deleted-refs-or-objects', 'commit-author-email-is-candidate-attribution', 'commit-diffs-not-collected', 'events-api-not-used'],
     async collect(archive) {
       const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      // Self-hosted GitLab limits authenticated API to ~120 req/min (7200 per hourly window).
+      // Pace below the limit and wait through 429 instead of failing the item.
+      const MIN_GAP_MS = Number(process.env.TOOLKIT_GITLAB_MIN_GAP_MS ?? 600);
+      const rateLimitWaitMs = Number(process.env.TOOLKIT_GITLAB_RATE_LIMIT_WAIT_MS ?? 15000);
+      let lastRequestAt = 0;
       function get(endpoint) {
         // GET explicitly; never login, change configuration, or use shell interpolation.
-        for (let attempt = 0; ; attempt++) {
+        let rateLimited = 0, transient = 0;
+        for (;;) {
+          const wait = lastRequestAt + MIN_GAP_MS - Date.now();
+          if (wait > 0) pause(wait);
+          lastRequestAt = Date.now();
           let output;
           try {
             output = execFileSync('glab', ['api', '--method', 'GET', '--hostname', cfg.host, endpoint],
               { encoding: 'utf8', timeout: 60000, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-          } catch {
-            if (attempt < 2) { pause(500 * (attempt + 1)); continue; }
+          } catch (error) {
+            const stderr = String(error && error.stderr !== undefined ? error.stderr : '');
+            if (/HTTP 429/.test(stderr) && rateLimited < 240) { rateLimited++; pause(rateLimitWaitMs); continue; }
+            if (transient < 8) { transient++; pause(Math.min(30000, 500 * (2 ** (transient - 1)))); continue; }
             throw new SourceFailure('gitlab request failed');
           }
           try { return JSON.parse(output); }
@@ -53,6 +64,7 @@ export function source(cfg) {
             seen.add(key); fresh++; yield row;
           }
           if (fresh === 0) throw new SourceFailure('pagination did not advance');
+          if (rows.length < 100) break;
         }
       }
       const own = x => users.has(x?.id);

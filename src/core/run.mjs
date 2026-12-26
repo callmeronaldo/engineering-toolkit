@@ -71,7 +71,7 @@ export function prepare(tool, name, input, cwd, timeout, dependencies = {}) {
   const program = executable(action.program);
   const args = [...(action.script ? [inside(tool.root, action.script)] : []), ...action.args, ...positional, ...flags];
   const timeoutMs = timeout ?? action.timeoutMs;
-  check(Number.isInteger(timeoutMs) && timeoutMs >= 10 && timeoutMs <= 3600000, 'INPUT', 'timeout must be 10..3600000 ms');
+  check(Number.isInteger(timeoutMs) && timeoutMs >= 10 && timeoutMs <= 86400000, 'INPUT', 'timeout must be 10..86400000 ms');
   const targets = {};
   for (const key of action.environment.filter(key => key.endsWith('_BASE_URL'))) {
     if (!process.env[key]) continue;

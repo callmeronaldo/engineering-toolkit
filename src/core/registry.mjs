@@ -65,7 +65,7 @@ export function loadTool(directory) {
     check(Array.isArray(action.args) && action.args.every(arg => typeof arg === 'string' && !arg.includes('\0')), 'INVALID', 'args must be literal strings');
     check(['read', 'private-read', 'local-write', 'remote-write', 'execute'].includes(action.effect), 'INVALID', 'Invalid action effect');
     check(['text', 'json'].includes(action.output), 'INVALID', 'Invalid output format');
-    check(Number.isInteger(action.timeoutMs) && action.timeoutMs >= 10 && action.timeoutMs <= 3600000, 'INVALID', 'Invalid timeoutMs');
+    check(Number.isInteger(action.timeoutMs) && action.timeoutMs >= 10 && action.timeoutMs <= 86400000, 'INVALID', 'Invalid timeoutMs');
     check(stringList(action.commands) && action.commands.every(cmd => /^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(cmd)), 'INVALID', 'Invalid commands');
     check(stringList(action.environment) && action.environment.every(key => /^[A-Z_][A-Z0-9_]*$/.test(key)), 'INVALID', 'Invalid environment names');
     check(object(action.exitCodes) && Object.keys(action.exitCodes).length > 0, 'INVALID', 'exitCodes required');

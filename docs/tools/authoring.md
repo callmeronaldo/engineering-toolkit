@@ -48,7 +48,7 @@ my-tool/
 - `exitCodes`：有效退出码到含义的映射，例如 `{"0":"same","1":"different"}`；退出码限定 0..125。
 - `commands`：额外外部程序名数组，执行前只检查可发现性，不运行探测安装。
 - `environment`：必需环境变量名数组，只报告缺失名称，不回显凭据。`*_BASE_URL` 必须是无用户密码、query 和 fragment 的 HTTP(S) URL，并出现在预览目标中。
-- `timeoutMs`：10..3600000 的整数；不设无限运行。
+- `timeoutMs`：10..86400000 的整数；不设无限运行。
 
 输入规则：
 
