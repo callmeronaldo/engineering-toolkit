@@ -13,13 +13,20 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function need(condition, message) { if (!condition) throw new Error(message); }
 function utf8(bytes) { need(isUtf8(bytes), 'Git returned non-UTF-8 metadata'); return bytes.toString('utf8'); }
 
-export const usage = '/mr-fix-review [--repo <URL> | --mr <URL>] [--base <ref>] [--target <ref>] [--notes <id,id,...>] [--prompt <text>]\n/mr-fix-review --commit <ref>[,<ref>...]\n/mr-fix-review --local [--base <ref>] [--target <ref>]\n/mr-fix-review 处理 <ref> [<ref> ...] commit\n--prompt 接收其后的全部文本作为补充审核要求，须放在参数末尾';
+export const usage = '/mr-fix-review [--repo <URL> | --mr <URL>] [--base <ref>] [--target <ref>] [--notes <id,id,...>] [--model <provider/id[:thinking]>] [--prompt <text>]\n/mr-fix-review --commit <ref>[,<ref>...] [--model <provider/id[:thinking]>]\n/mr-fix-review --local [--base <ref>] [--target <ref>] [--model <provider/id[:thinking]>]\n/mr-fix-review 处理 <ref> [<ref> ...] commit\n--prompt 接收其后的全部文本作为补充审核要求，须放在参数末尾';
 function parseCommitRefs(value) {
   const refs=value.split(',').filter(Boolean);
   need(refs.length && refs.every(ref=>!ref.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(ref)), usage);
   const unique=[...new Set(refs)];
   need(unique.length===refs.length, 'Duplicate commit refs');
   return unique;
+}
+function parseModelRef(value) {
+  need(value && !value.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(value), usage);
+  const slash=value.indexOf('/');
+  const rest=slash>0?value.slice(slash+1):'';
+  need(slash>0 && rest && !rest.startsWith(':') && !rest.endsWith(':'), 'Invalid --model; expected <provider>/<model>[:<thinking>]');
+  return value;
 }
 export function parseArgs(raw) {
   let input=raw.trim();
@@ -49,13 +56,14 @@ export function parseArgs(raw) {
       need(!seen.has(flag), usage); seen.add(flag); result.local=true; continue;
     }
     const value = args.shift();
-    need(['--commit','--repo','--mr','--base','--target','--notes'].includes(flag) && !seen.has(flag) && value && !value.startsWith('-') && !/[\u0000-\u001f]/.test(value), usage);
+    need(['--commit','--repo','--mr','--base','--target','--notes','--model'].includes(flag) && !seen.has(flag) && value && !value.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(value), usage);
     seen.add(flag);
     if (flag === '--notes') {
       need(/^[1-9]\d*(?:,[1-9]\d*)*$/.test(value), 'Invalid note IDs');
       result.notes = value.split(',').map(Number);
       need(result.notes.every(id) && new Set(result.notes).size === result.notes.length, 'Invalid or repeated note IDs');
     } else if (flag === '--commit') result.commits=parseCommitRefs(value);
+    else if (flag === '--model') result.model=parseModelRef(value);
     else result[flag.slice(2)] = value;
   }
   need(!result.commits || !(result.local || result.repo || result.mr || result.base || result.target || result.notes.length), '--commit is a local review and cannot be combined with MR, local range or notes options');

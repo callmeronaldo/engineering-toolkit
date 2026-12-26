@@ -302,8 +302,22 @@ test('report validation rejects malformed, duplicated and inconsistent claims, a
  value.findings.push({severity:'high',path:'app.js',line:1,trigger:'ordinary input',impact:'wrong return value',evidence:['changed return'],fixDirection:'restore contract'});
  const result=evaluateReview(response,data,range,[],[]);assert(result.incomplete&&result.needsWork);
  assert.equal(evaluateReview({status:'completed',result:{kind:'structured',value:{}}},data,range,[],[]).incomplete,true);
+ const failedOutput=evaluateReview({status:'structured_output_failed',error:'Missing structured_output call\nline two'},data,range,[],[]);
+ assert.equal(failedOutput.incomplete,true);
+ assert.equal(failedOutput.reason,'Reviewer status: structured_output_failed（Missing structured_output call line two）');
+ assert.equal(evaluateReview({status:'structured_output_failed'},data,range,[],[]).reason,'Reviewer status: structured_output_failed');
  assert.throws(()=>parseArgs('--notes 1,1'));assert.throws(()=>parseArgs('--base --target'));assert.throws(()=>parseArgs('--unknown x'));
  assert.deepEqual(parseArgs('--commit HEAD~1'),{notes:[],commits:['HEAD~1']});
+ assert.deepEqual(parseArgs('--model openai/gpt-5.4:high'),{notes:[],model:'openai/gpt-5.4:high'});
+ assert.deepEqual(parseArgs('--commit HEAD --model openrouter/anthropic/claude-sonnet-4:medium --prompt 检查边界'),{notes:[],commits:['HEAD'],model:'openrouter/anthropic/claude-sonnet-4:medium',prompt:'检查边界'});
+ assert.deepEqual(parseArgs('--local --model ollama/qwen:32b'),{notes:[],local:true,model:'ollama/qwen:32b'});
+ assert.throws(()=>parseArgs('--model'));
+ assert.throws(()=>parseArgs('--model bare-model'));
+ assert.throws(()=>parseArgs('--model /missing-provider'));
+ assert.throws(()=>parseArgs('--model missing-id/'));
+ assert.throws(()=>parseArgs('--model openai/:high'));
+ assert.throws(()=>parseArgs('--model openai/gpt-5.4:'));
+ assert.throws(()=>parseArgs('--model openai/a --model openai/b'));
  assert.deepEqual(parseArgs('\n处理 abc1234 commit'),{notes:[],commits:['abc1234']});
  assert.deepEqual(parseArgs('审阅 def5678 commit 的修改'),{notes:[],commits:['def5678']});
  assert.deepEqual(parseArgs('审核 HEAD~1 commit'),{notes:[],commits:['HEAD~1']});
@@ -324,6 +338,95 @@ test('report validation rejects malformed, duplicated and inconsistent claims, a
  for(const option of ['--base HEAD','--target HEAD','--notes 1',`--repo ${project}`,`--mr ${url}`])assert.throws(()=>parseArgs(`--commit HEAD ${option}`));
  assert.throws(()=>parseArgs(`--local ${option}`));
  assert.throws(()=>parseArgs(`--repo ${project} --mr ${url}`));
+});
+
+test('incompatible ACP thin-client models fail before collection and explicit --model overrides without switching session model',async t=>{
+ const f=fixture(t);
+ const acpModel={provider:'antigravity',id:'thin-acp',api:'antigravity-acp',baseUrl:'acp://antigravity-cli',reasoning:true};
+ const nativeModel={provider:'fixture',id:'native',api:'openai-responses',baseUrl:'https://api.example.test',reasoning:true,thinkingLevelMap:{low:'low',medium:'medium',high:'high',xhigh:null,max:null}};
+ const nonReasoning={provider:'fixture',id:'fast',api:'openai-responses',baseUrl:'https://api.example.test',reasoning:false};
+ const colonModel={provider:'ollama',id:'qwen:32b',api:'openai-completions',baseUrl:'http://127.0.0.1:11434',reasoning:false};
+ const noAuth={provider:'locked',id:'secret',api:'openai-responses',baseUrl:'https://api.example.test',reasoning:false};
+ const catalog=[acpModel,nativeModel,nonReasoning,colonModel,noAuth];
+ const available=[acpModel,nativeModel,nonReasoning,colonModel];
+ f.ctx.model=acpModel;
+ f.ctx.thinkingLevel='xhigh';
+ f.ctx.modelRegistry={
+  find:(provider,id)=>catalog.find(m=>m.provider===provider&&m.id===id),
+  getAvailable:()=>available,
+  hasConfiguredAuth:entry=>available.includes(entry),
+ };
+ f.ctx.scopedModels=[{model:acpModel},{model:nativeModel},{model:nonReasoning}];
+
+ await f.command();
+ assert.equal(f.requests.length,0);
+ assert(!fs.existsSync(f.env.FAKE_GLAB_LOG));
+ assert.match(f.messages.at(-1).content,/antigravity\/thin-acp.*antigravity-acp.*--model/);
+ assert.equal(f.messages.at(-1).details.incomplete,true);
+
+ f.ctx.mode='tui';
+ let picked=0;
+ f.ctx.ui.select=async()=>{picked++;return undefined;};
+ await f.command('--model antigravity/thin-acp:high');
+ assert.equal(picked,0);
+ assert.equal(f.requests.length,0);
+ assert.match(f.messages.at(-1).content,/antigravity\/thin-acp.*--model/);
+
+ await f.command('--model missing/model');
+ assert.match(f.messages.at(-1).content,/Unknown review model: missing\/model/);
+ await f.command('--model locked/secret');
+ assert.match(f.messages.at(-1).content,/unavailable.*locked\/secret/);
+ await f.command('--model fixture/native:turbo');
+ assert.match(f.messages.at(-1).content,/Invalid thinking level "turbo"/);
+ assert.equal(f.requests.length,0);
+
+ f.setReview(({request,data,range})=>{
+  assert.equal(request.model,'fixture/native');
+  assert.equal(request.thinking,'high');
+  return {status:'completed',model:'fixture/native:high',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command('--commit HEAD --model fixture/native');
+ assert.equal(f.requests.length,1);
+ assert.equal(f.messages.at(-1).details.incomplete,false);
+ assert.equal(f.ctx.model,acpModel);
+
+ f.setReview(({request,data,range})=>{
+  assert.equal(request.model,'ollama/qwen:32b');
+  assert.equal(request.thinking,'off');
+  return {status:'completed',model:'ollama/qwen:32b:off',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command('--commit HEAD --model ollama/qwen:32b');
+ assert.equal(f.requests.length,2);
+ assert.equal(f.messages.at(-1).details.incomplete,false);
+
+ f.ctx.model=undefined;
+ f.setReview(({request,data,range})=>{
+  assert.equal(request.model,'fixture/fast');
+  assert.equal(request.thinking,'low');
+  return {status:'completed',model:'fixture/fast:low',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command('--commit HEAD --model fixture/fast:low');
+ assert.equal(f.requests.length,3);
+ assert.equal(f.messages.at(-1).details.incomplete,false);
+
+ f.ctx.model=acpModel;
+ let shownChoices;
+ f.ctx.ui.select=async(_title,choices)=>{shownChoices=choices;return undefined;};
+ await f.command('--commit HEAD');
+ assert.deepEqual(shownChoices,['fixture/native:high','fixture/fast:off']);
+ assert.equal(f.requests.length,3);
+ assert.match(f.messages.at(-1).content,/已取消模型选择/);
+
+ f.ctx.ui.select=async(_title,choices)=>choices[0];
+ f.setReview(({request,data,range})=>{
+  assert.equal(request.model,'fixture/native');
+  assert.equal(request.thinking,'high');
+  return {status:'completed',model:'fixture/native:high',result:{kind:'structured',value:cleanResult(data,range)}};
+ });
+ await f.command('--commit HEAD');
+ assert.equal(f.requests.length,4);
+ assert.equal(f.messages.at(-1).details.incomplete,false);
+ assert.deepEqual(fs.readdirSync(f.tmp),[]);
 });
 
 const subagentsEntry=process.env.PI_MR_REVIEW_TEST_SUBAGENTS;
@@ -349,8 +452,8 @@ export default function(pi){
    try{
     await options?.onPayload?.({fixture:true},model);stream.push({type:'start',partial:message});
     let call;
-    if(child&&(reviewRuns===1||reviewRuns===3)){
-     const local=reviewRuns===3;
+    if(child&&(reviewRuns===1||reviewRuns===3||reviewRuns===4)){
+     const local=reviewRuns>=3;
      const files=[local?'commit.json':'mr.json','target/app.js','before/app.js','changes.json'];
      if(reads.length<files.length)call={type:'toolCall',id:randomUUID(),name:'read',arguments:{path:files[reads.length]}};
      else call={type:'toolCall',id:randomUUID(),name:'structured_output',arguments:{value:{coverage:'complete',comments:local?[]:[{noteId:1,relevance:'related',validity:'reasonable',resolution:'satisfied',evidence:['fixture']},...([2,3].map(noteId=>({noteId,relevance:'reference-only',validity:null,resolution:null,evidence:['fixture']})))],findings:[],uncertainties:[],notes:[],checkedChanges:local?['1']:['1','2'],limitations:['not built']}}};
@@ -361,6 +464,8 @@ export default function(pi){
    }catch(error){message.stopReason='error';message.errorMessage=error.message;stream.push({type:'error',reason:'error',error:message});}finally{stream.end();}
   });return stream;
  }});
+ pi.registerProvider('acp-fixture',{baseUrl:'acp://antigravity-cli',apiKey:'fixture',api:'antigravity-acp',models:[{id:'thin',name:'ACP thin fixture',reasoning:false,input:['text'],cost:{input:0,output:0,cacheRead:0,cacheWrite:0},contextWindow:128000,maxTokens:4096}],
+ streamSimple(){throw new Error('ACP thin-client provider should never be invoked by mr-fix-review');}});
 }
 `);
  const child=spawn('pi',['--mode','rpc','--no-session','--offline','--provider','fixture','--model','offline','--no-extensions','--no-mcp','--no-prompt-templates','--no-themes','-e',path.resolve(subagentsEntry),'-e',path.join(root,'src/extensions/mr-fix-review/index.mjs'),'-e',provider],{cwd:f.repo,env:{...f.env,PI_CODING_AGENT_DIR:agentDir,PI_SUBAGENTS_TEMP_ROOT:subagentTemp,PI_OFFLINE:'1',PI_TELEMETRY:'0',REVIEW_TRACE:trace},stdio:['pipe','pipe','pipe']});
@@ -378,7 +483,7 @@ export default function(pi){
  assert.equal(fs.readFileSync(f.env.FAKE_GLAB_LOG,'utf8'),glabCalls);
  const response=await request({type:'get_messages'});assert(response.success);
  const reports=response.data.messages.filter(m=>m.customType==='toolkit-mr-fix-review');
- assert.equal(reports.length,3,JSON.stringify(reports));assert.match(reports[0].content,/未发现可确认的问题/);assert.match(reports[1].content,/审核未完成/);assert.match(reports[2].content,/本地独立审核/);assert.match(reports[2].content,/未发现可确认的问题/);assert.equal(reports[2].details.target,f.first);assert.equal(reports[2].details.base,f.base);
+ assert.equal(reports.length,3,JSON.stringify(reports));assert.match(reports[0].content,/未发现可确认的问题/);assert.match(reports[1].content,/审核未完成/);assert.match(reports[1].content,/Missing structured_output call/);assert.match(reports[2].content,/本地独立审核/);assert.match(reports[2].content,/未发现可确认的问题/);assert.equal(reports[2].details.target,f.first);assert.equal(reports[2].details.base,f.base);
  const snapshots=fs.readFileSync(trace,'utf8').trim().split('\n').map(JSON.parse);const parents=snapshots.filter(s=>!s.child),children=snapshots.filter(s=>s.child);
  assert.equal(parents.length,1);assert(parents[0].parent&&parents[0].global&&parents[0].project);
  assert(children.length>=11);assert(children.every(s=>!s.parent&&!s.global&&!s.project&&JSON.stringify(s.tools)===JSON.stringify(['find','grep','ls','read','structured_output'])));
@@ -386,6 +491,18 @@ export default function(pi){
  assert(!response.data.messages.some(m=>m.role==='toolResult'));assert.deepEqual(fs.readdirSync(f.tmp).filter(n=>n.startsWith('toolkit-mr-fix-review-')),[]);
  const widgets=events.filter(e=>e.type==='extension_ui_request'&&e.method==='setWidget'&&e.widgetKey==='mr-fix-review');
  assert(widgets.some(e=>e.widgetLines?.some(line=>line.includes('当前工具: read')||line.includes('最近工具: read'))),'real delegation did not render tool progress');assert.equal(widgets.at(-1).widgetLines,undefined);
+ // Verify ACP thin-client model is refused before delegation while --model runs cleanly without switching session model.
+ const switched=await request({type:'set_model',provider:'acp-fixture',modelId:'thin'});assert.equal(switched.success,true,switched.error);
+ const blocked=await request({type:'prompt',message:`/mr-fix-review --commit ${f.first.slice(0,8)}`});assert.equal(blocked.success,true,blocked.error);
+ const overridden=await request({type:'prompt',message:`/mr-fix-review --commit ${f.first.slice(0,8)} --model fixture/offline`});assert.equal(overridden.success,true,overridden.error);
+ const afterAcp=await request({type:'get_messages'});assert(afterAcp.success);
+ const acpReports=afterAcp.data.messages.filter(m=>m.customType==='toolkit-mr-fix-review');
+ assert.equal(acpReports.length,5,JSON.stringify(acpReports));
+ assert.match(acpReports[3].content,/acp-fixture\/thin.*antigravity-acp/);assert.equal(acpReports[3].details.incomplete,true);
+ assert.match(acpReports[4].content,/本地独立审核/);assert.match(acpReports[4].content,/未发现可确认的问题/);
+ const stateAfterAcp=await request({type:'get_state'});assert.equal(stateAfterAcp.data.model.provider,'acp-fixture');
+ const back=await request({type:'set_model',provider:'fixture',modelId:'offline'});assert.equal(back.success,true,back.error);
+ const beforeCancelSnapshots=fs.readFileSync(trace,'utf8').trim().split('\n').length;
  // Cancel an actual toolkit action while glab is still running, not just the mock reviewer.
  f.git('remote','add','origin','git@gitlab.example.test:group/project.git');
  f.cfg.slowList=true;f.save();const running=request({type:'prompt',message:'/mr-fix-review'});
@@ -396,5 +513,5 @@ export default function(pi){
  assert((await running).success);
  const final=await request({type:'get_messages'});assert.match(final.data.messages.filter(m=>m.customType==='toolkit-mr-fix-review').at(-1).content,/已取消/);
  assert(!fs.existsSync(f.state+'.lock'));assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
- assert.equal(fs.readFileSync(trace,'utf8').trim().split('\n').length,snapshots.length);
+ assert.equal(fs.readFileSync(trace,'utf8').trim().split('\n').length,beforeCancelSnapshots);
 });
