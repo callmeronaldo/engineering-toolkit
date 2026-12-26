@@ -4,7 +4,7 @@
 
 ## 启用
 
-需要 Linux、Node.js 22+、Git、可用的 toolkit 状态，以及已加载的 Pi 与 pi-subagents。MR 模式另需具备 GitLab 查询权限的 glab；`--commit`、`--local` 本地模式不查询 GitLab，也不访问网络或 fetch，其中 `--local` 默认使用本地 upstream 远程跟踪引用。已验证 Pi 1.7.0 / pi-subagents 0.90.0，其他版本需重新验证公开接口。模型默认沿用当前会话的模型与推理级别；使用前确认该服务允许接收本项目源码和 MR 评论。
+需要 Linux、Node.js 22+、Git、可用的 toolkit 状态，以及已加载的 Pi 与 pi-subagents。MR 模式另需具备 GitLab 查询权限的 glab；`--commit`、`--local` 本地模式不查询 GitLab，也不访问网络或 fetch，其中 `--local` 默认使用本地 upstream 远程跟踪引用。已验证 Pi 1.7.0 / pi-subagents 0.90.0，其他版本需重新验证公开接口。模型默认沿用当前会话的模型与推理级别，也可用 `--model <provider/id[:thinking]>` 指定其他模型，不切换当前会话模型。ACP 薄客户端模型（如 `antigravity-acp`）不暴露 Pi 的只读工具、`structured_output` 与子代理工作目录，插件会在采集前拒绝；在 TUI 中未指定 `--model` 时会提示选择兼容模型。使用前确认目标模型服务允许接收本项目源码和 MR 评论。
 
 本扩展不自动加载，选择一种方式手动加载：
 
@@ -37,11 +37,12 @@
 /mr-fix-review --base HEAD~2
 /mr-fix-review --base <SHA> --target <SHA>
 /mr-fix-review --notes 123,456
+/mr-fix-review --model openai/gpt-5.4:high
 /mr-fix-review --prompt 重点检查并发与失败路径
 /mr-fix-review --help
 ```
 
-`--notes` 仅标注重点评论，不裁剪完整讨论。`--prompt <text>` 适用于所有模式，把后续全部文本作为补充要求注入 reviewer；必须放在末尾，最多 16000 字符，不改变证据范围、只读限制和结构化输出约束。默认范围可能包含非本次修复的未推送提交，有这种情况应明确指定范围。多个匹配 MR 时选择目标；无法核对身份、历史分叉或没有待审核差异时停止，不自动 fetch/pull、rebase 或改用最后一个 commit。MR 模式仅支持同项目 MR、当前源分支和线性提交范围，不支持跨项目 fork、partial clone 与 detached HEAD。`--repo` 指定项目并自动定位 MR，`--mr` 直接指定 MR；无 remote 时两者均可查询，以当前分支名核对源分支及实际 MR head，不添加 remote 或下载对象。有 remote 时仍须匹配项目；SSH 远端需能明确映射至 HTTPS 项目地址。
+`--notes` 仅标注重点评论，不裁剪完整讨论。`--model <provider/id[:thinking]>` 适用于所有模式，显式指定审核模型及可选推理级别，不修改当前会话模型。`--prompt <text>` 适用于所有模式，把后续全部文本作为补充要求注入 reviewer；必须放在末尾，最多 16000 字符，不改变证据范围、只读限制和结构化输出约束。默认范围可能包含非本次修复的未推送提交，有这种情况应明确指定范围。多个匹配 MR 时选择目标；无法核对身份、历史分叉或没有待审核差异时停止，不自动 fetch/pull、rebase 或改用最后一个 commit。MR 模式仅支持同项目 MR、当前源分支和线性提交范围，不支持跨项目 fork、partial clone 与 detached HEAD。`--repo` 指定项目并自动定位 MR，`--mr` 直接指定 MR；无 remote 时两者均可查询，以当前分支名核对源分支及实际 MR head，不添加 remote 或下载对象。有 remote 时仍须匹配项目；SSH 远端需能明确映射至 HTTPS 项目地址。
 
 ### 本地审核
 
