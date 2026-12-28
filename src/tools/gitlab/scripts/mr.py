@@ -2,6 +2,7 @@
 """Read an MR snapshot, commits and comments through glab."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -135,7 +136,16 @@ def fetch_snapshot(url):
     require(snapshot["iid"] == iid and
             parse_mr_url(mr.get("web_url", "")) == (host, project, iid),
             "Returned MR identity differs from the requested URL")
-    return api, {"snapshot": snapshot, "mr": select(mr, MR_FIELDS)}
+    description = mr.get("description")
+    if description is None:
+        description = ""
+    require(isinstance(description, str), "Invalid MR description")
+    description_sha256 = hashlib.sha256(description.encode("utf-8")).hexdigest()
+    return api, {
+        "snapshot": snapshot,
+        "mr": select(mr, MR_FIELDS),
+        "description_sha256": description_sha256,
+    }
 
 
 def collect(url):

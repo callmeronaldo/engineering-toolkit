@@ -2,7 +2,7 @@
   "version": 1,
   "id": "gitlab",
   "title": "GitLab",
-  "description": "Query GitLab projects, merge requests, issues and pipelines, or draft comments and replies. Publishing requires explicit approval. Collect read-only MR snapshots and discussions.",
+  "description": "Query GitLab projects, merge requests, issues and pipelines, and post explicitly approved ordinary comments or discussion replies. Collect read-only MR snapshots and discussions.",
   "skill": "SKILL.md",
   "entries": {
     "query": {
@@ -20,6 +20,7 @@
     "references/comment.md",
     "scripts/mr.py",
     "scripts/mr-list.py",
+    "scripts/comment.py",
     "history-export.mjs",
     "source.mjs"
   ],
@@ -153,6 +154,136 @@
       "exitCodes": {
         "0": "complete",
         "2": "partial"
+      }
+    },
+    "comment": {
+      "description": "Post one explicitly approved ordinary comment or discussion reply with preflight checks, durable anti-duplicate record and read-back verification",
+      "program": "python3",
+      "script": "scripts/comment.py",
+      "args": [],
+      "parameters": {},
+      "effect": "remote-write",
+      "output": "json",
+      "commands": [
+        "glab"
+      ],
+      "environment": [],
+      "timeoutMs": 300000,
+      "exitCodes": {
+        "0": "success"
+      },
+      "variants": {
+        "note": {
+          "args": [
+            "note"
+          ],
+          "parameters": {
+            "url": {
+              "type": "string",
+              "required": true,
+              "flag": "--url",
+              "format": "https-url"
+            },
+            "bodyFile": {
+              "type": "string",
+              "required": true,
+              "flag": "--body-file",
+              "file": true
+            },
+            "deliveryDir": {
+              "type": "string",
+              "required": true,
+              "flag": "--delivery-dir"
+            },
+            "deliveryId": {
+              "type": "string",
+              "required": true,
+              "flag": "--delivery-id"
+            },
+            "projectId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--project-id",
+              "min": 1
+            },
+            "expectedHeadSha": {
+              "type": "string",
+              "required": false,
+              "flag": "--expected-head-sha"
+            },
+            "expectedProjectVisibility": {
+              "type": "string",
+              "required": false,
+              "flag": "--expected-project-visibility",
+              "enum": [
+                "private",
+                "internal",
+                "public"
+              ]
+            }
+          }
+        },
+        "reply": {
+          "args": [
+            "reply"
+          ],
+          "parameters": {
+            "url": {
+              "type": "string",
+              "required": true,
+              "flag": "--url",
+              "format": "https-url"
+            },
+            "discussionId": {
+              "type": "string",
+              "required": true,
+              "flag": "--discussion-id"
+            },
+            "bodyFile": {
+              "type": "string",
+              "required": true,
+              "flag": "--body-file",
+              "file": true
+            },
+            "deliveryDir": {
+              "type": "string",
+              "required": true,
+              "flag": "--delivery-dir"
+            },
+            "deliveryId": {
+              "type": "string",
+              "required": true,
+              "flag": "--delivery-id"
+            },
+            "projectId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--project-id",
+              "min": 1
+            },
+            "expectedHeadSha": {
+              "type": "string",
+              "required": false,
+              "flag": "--expected-head-sha"
+            },
+            "expectedLastNoteId": {
+              "type": "integer",
+              "required": false,
+              "flag": "--expected-last-note-id",
+              "min": 1
+            },
+            "expectedProjectVisibility": {
+              "type": "string",
+              "required": false,
+              "flag": "--expected-project-visibility",
+              "enum": [
+                "private",
+                "internal",
+                "public"
+              ]
+            }
+          }
+        }
       }
     }
   }
