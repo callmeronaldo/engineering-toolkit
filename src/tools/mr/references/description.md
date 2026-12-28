@@ -110,10 +110,9 @@ toolkit run mr compare-refs --input compare.json --cwd <仓库>
 执行前读取 [GitLab 更新指引](description/gitlab-update.md)。
 
 1. 若只要求草稿，展示描述后结束，不发送写请求。
-2. 写入前重新读取本地 HEAD、真实远端 SHA 和 MR；核对项目/分支、MR 状态、目标基线以及原描述是否变化。任何证据快照变化都停止写入并重新核对，不能沿用先前授权的版本选择覆盖新变化。
-3. 内容未变化时说明“描述已符合当前版本，无需更新”，不发送无意义 PUT。
-4. 仅在用户已批准目标和完整正文后，向选定 MR 发送 `description` 单字段更新。批准后内容未变化时不重复询问；目标、正文或基线发生变化时重新确认。
-5. GET 回读，核对目标快照和预期内容。仅在已核对目标且唯一差异为 GitLab 裁去末尾 LF 时，报告已保存并注明该差异；其他验证失败时报告实际状态，不宣称完成，也不盲目重试或自动回滚。
+2. 写入前通过 `toolkit run gitlab mr-snapshot` 核对 MR 身份、状态、diff 基线、`head_sha` 以及原描述的 `description_sha256`，同时核对本地 HEAD 与真实远端 SHA。任何证据快照变化都停止写入并重新核对，不能沿用先前授权的版本选择覆盖新变化。
+3. 仅在用户已批准目标和完整正文后，通过 `toolkit run mr update-description` 预览并执行单字段 `description` 更新（动作自动校验 `expectedBaseSha`、`expectedHeadSha` 和 `expectedDescriptionSha256`；正文未变化时跳过 PUT 并返回 `unchanged: true`）。批准后内容未变化时不重复询问；目标、正文或基线发生变化时重新确认。
+4. 动作在 PUT 后执行 GET 回读，核对目标快照和预期内容。仅在已核对目标且 PUT/GET 唯一差异为 GitLab 裁去末尾 LF 时，报告已保存并注明 `trailing_lf_removed: true`；其他验证失败时返回 `update_uncertain`，报告实际状态，不宣称完成，也不盲目重试或自动回滚。
 
 读前检查不能提供服务端原子锁；检测到并发修改时不得强行覆盖。写入失败或回读不符时，保留原描述和拟写内容供用户核对。
 
