@@ -47,7 +47,7 @@ test('all 11 portable snapshots have declared local references and no copied pri
       }
     }
   }
-  assert.equal(resources,77);
+  assert.equal(resources,80);
 });
 
 test('bundled action guidance uses the CLI instead of direct script invocation',()=>{
@@ -81,7 +81,15 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   assert(!maintenance.includes('./tools/skill-maintenance/skill-maintenance/scripts/'));
   const description=text('src/tools/mr/references/description.md');
   assert(description.includes('toolkit run mr compare-refs'));
+  assert(description.includes('toolkit run mr update-description'));
   assert(!description.includes('bash <skill-dir>/scripts/'));
+  const gitlabUpdate=text('src/tools/mr/references/description/gitlab-update.md');
+  assert(gitlabUpdate.includes('toolkit run mr update-description'));
+  const gitlabComment=text('src/tools/gitlab/references/comment.md');
+  assert(gitlabComment.includes('toolkit run gitlab comment'));
+  assert(gitlabComment.includes('toolkit info gitlab comment.reply'));
+  const gitCommit=text('src/tools/git/references/commit.md');
+  assert(gitCommit.includes('toolkit run git inspect'));
   const summary=text('src/tools/personal-work/references/summary.md');
   const mainline=text('src/tools/personal-work/references/summary/mainline.md');
   assert(mainline.includes('toolkit run personal-work merged-stats'));

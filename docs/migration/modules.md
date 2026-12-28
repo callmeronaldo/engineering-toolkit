@@ -18,7 +18,7 @@
 | `api-test` | 接口测试 |
 | `skill-maintenance` | Skill 维护 |
 
-当前 11 个模块、25 个顶层动作（含变体共 55 个操作）。`mr` 依赖 `gitlab`。`personal-work` 不全局依赖 `redmine`，访问 Redmine 时仍须该模块可用，避免排除 Redmine 的总结和 Pi 采集被无关依赖阻断。代码理解和 MR 描述仍只在用户明确要求时选择；该路由约束不是 CLI 认证。只审查、分析或起草不授权修改和发布。
+当前 11 个模块、28 个顶层动作（含变体共 59 个操作）。`mr` 依赖 `gitlab`。`personal-work` 不全局依赖 `redmine`，访问 Redmine 时仍须该模块可用，避免排除 Redmine 的总结和 Pi 采集被无关依赖阻断。代码理解和 MR 描述仍只在用户明确要求时选择；该路由约束不是 CLI 认证。只审查、分析或起草不授权修改和发布。
 
 ## 本次合并及调用变化
 
@@ -46,7 +46,7 @@
 
 项目专用检查和知识资料移出通用模块，MR 只读动作改为 `gitlab mr-collect`、`gitlab mr-snapshot`，发布留在 `mr`；模块 ID 和脚本路径改变，旧调用和预览摘要不再有效。工时采集改为 `toolkit run personal-work pi-activity`，主线统计改为 `toolkit run personal-work merged-stats`。`git-commit status` 变为 `git status`；为区分变基状态，`git-rebase start/status/finish/abort` 分别变为 `git rebase-start/rebase-status/rebase-finish/rebase-abort`。其他动作名称不变，例如 `gitlab-query mr-list` → `gitlab mr-list`、`cpp-coding staged` → `code staged`、`mr-review collect` → `mr collect`、`mr-description compare-refs` → `mr compare-refs`。确认摘要绑定模块及源码，写动作升级后必须重新预览。
 
-合并扩大了**单个模块的信任与禁用范围**：启用 `git` 同时启用变基，启用 `mr` 同时提供评论发布，启用 `development` 包括日志指引，启用 `personal-work` 包括工时和总结。读写动作各自的预览、审批、快照和防重发规则仍适用；GitLab 普通评论只是人工调用 glab 的指引，不是 CLI 发布动作。
+合并扩大了**单个模块的信任与禁用范围**：启用 `git` 同时启用只读状态/体检和变基，启用 `gitlab` 同时提供普通评论与讨论回复动作，启用 `mr` 同时提供评论发布与描述更新，启用 `development` 包括日志指引，启用 `personal-work` 包括工时和总结。读写动作各自的预览、审批、快照、回读和防重发规则仍适用。
 
 ## 文件布局调整
 

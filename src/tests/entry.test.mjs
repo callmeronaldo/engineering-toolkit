@@ -137,14 +137,16 @@ test('test guidance separates isolated workload data from product catalogs and d
   assert(!description.includes('each action requires its own authorization'));
 });
 
-test('comment guidance preserves approval boundaries and does not claim a publish action', () => {
+test('comment guidance declares controlled comment actions while preserving approval and review boundaries', () => {
   const tool = loadTool(path.join(projectRoot, 'src/tools/gitlab'));
-  assert.deepEqual(Object.keys(tool.definition.actions), ['mr-snapshot', 'mr-collect', 'mr-list', 'history-export']);
+  assert.deepEqual(Object.keys(tool.definition.actions), ['mr-snapshot', 'mr-collect', 'mr-list', 'history-export', 'comment']);
+  assert.equal(tool.definition.actions.comment.effect, 'remote-write');
+  assert.deepEqual(Object.keys(tool.definition.actions.comment.variants), ['note', 'reply']);
   assert.deepEqual(tool.definition.requires, []);
   const body = text('src/tools/gitlab/references/comment.md');
   for (const boundary of [
     'toolkit resource gitlab references/query.md', 'toolkit skill mr review',
-    '完整 discussion ID', '可见范围', '完整精确正文',
+    'toolkit run gitlab comment', '完整 discussion ID', '可见范围', '完整精确正文',
     '重新展示并取得批准', 'quick actions', '不自动重试', '不提供服务端幂等键',
   ]) assert(body.includes(boundary), boundary);
   assert(!body.includes('toolkit run gitlab publish'));
