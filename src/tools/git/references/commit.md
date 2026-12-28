@@ -11,12 +11,10 @@
 
 ## 1. 检查范围
 
-先核对实际状态，再判断哪些内容属于当前任务。例如：
+先核对实际状态，再判断哪些内容属于当前任务。优先用只读动作 `toolkit run git inspect --cwd <仓库>` 一次核对当前分支、upstream、工作区/暂存区变更及重叠路径（`overlappingPaths`）、进行中的 Git 操作、匹配当前分支的 `backup/*` 分支以及待整理提交范围（可传 `{"base":"<ref>"}` 指定比较基线，默认用 upstream）。需要查看具体行级差异时，再补充只读命令：
 
 ```bash
-git status
 git status --short --untracked-files=all
-git branch --show-current
 git diff --stat
 git diff --cached --stat
 git diff --name-status
@@ -64,3 +62,11 @@ git diff --cached --name-status
 - 有必要说明的拆分与依赖限制。
 - 实际执行的检查及结果，以及无法执行或无法证明中间提交通过的部分。
 - 保留的无关或待确认改动及其暂存状态；不输出敏感内容。
+
+## 6. 本地 fixup 与 squash
+
+仅处理用户明确要求整理的本地提交，不修改已推送的公共历史。先执行 `toolkit run git inspect --cwd <仓库>`（需要对比非 upstream 基线时传入 `{"base":"<目标基线>"}`）核对 `inProgress`、`workingTree.overlappingPaths`、`range.commits` 中的 `fixup`/`amend`/`squash` 标记、`isCurrentUser`、`isMerge`、`alreadyOnUpstream` 及 `backupBranches`；目标不唯一、包含他人提交、包含已推送提交或范围不清时先询问，不猜测提交。
+
+- 改写本地历史前保留备份分支；需要强制推送时另行核对目标并取得明确授权。
+- 用 `git commit --fixup=<目标提交>` 记录单个修复；仅有本地范围明确时才使用 `--autosquash` 或交互式变基，不夹带其他任务。
+- 冲突时保留现场并逐项核对，不跳过项目检查。完成后用 `git log`、`git diff <上游>...HEAD` 和 `git status` 核对提交顺序、内容与工作区，不自动推送。

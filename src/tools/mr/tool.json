@@ -30,7 +30,8 @@
     "references/description/assets/templates/bugfix.md",
     "references/description/assets/templates/feature.md",
     "references/description/gitlab-update.md",
-    "scripts/compare-refs.sh"
+    "scripts/compare-refs.sh",
+    "scripts/description.py"
   ],
   "requires": [
     "gitlab"
@@ -170,6 +171,73 @@
         "1": "different"
       },
       "script": "scripts/compare-refs.sh"
+    },
+    "update-description": {
+      "description": "Update an MR description with snapshot and expectedDescriptionSha256 checks plus GET read-back verification",
+      "program": "python3",
+      "script": "scripts/description.py",
+      "args": [],
+      "parameters": {
+        "url": {
+          "type": "string",
+          "required": true,
+          "flag": "--url",
+          "format": "https-url"
+        },
+        "descriptionFile": {
+          "type": "string",
+          "required": true,
+          "flag": "--description-file",
+          "file": true
+        },
+        "expectedBaseSha": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-base-sha"
+        },
+        "expectedHeadSha": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-head-sha"
+        },
+        "expectedDescriptionSha256": {
+          "type": "string",
+          "required": true,
+          "flag": "--expected-description-sha256"
+        },
+        "expectedStartSha": {
+          "type": "string",
+          "required": false,
+          "flag": "--expected-start-sha"
+        },
+        "expectedState": {
+          "type": "string",
+          "required": false,
+          "flag": "--expected-state",
+          "enum": [
+            "opened",
+            "closed",
+            "merged",
+            "locked"
+          ]
+        },
+        "projectId": {
+          "type": "integer",
+          "required": false,
+          "flag": "--project-id",
+          "min": 1
+        }
+      },
+      "effect": "remote-write",
+      "output": "json",
+      "commands": [
+        "glab"
+      ],
+      "environment": [],
+      "timeoutMs": 180000,
+      "exitCodes": {
+        "0": "success"
+      }
     }
   }
 }

@@ -134,13 +134,16 @@ test('external dependencies on any removed group member block migration without 
 
 test('grouped action contracts preserve effect and disambiguate Git status', () => {
   const definitions = Object.fromEntries(Object.keys(groups).map(id => [id, loadTool(path.join(projectRoot, 'src/tools', id)).definition]));
-  assert.deepEqual(Object.keys(definitions.git.actions), ['status', 'rebase-start', 'rebase-finish', 'rebase-status', 'rebase-abort']);
+  assert.deepEqual(Object.keys(definitions.git.actions), ['status', 'inspect', 'rebase-start', 'rebase-finish', 'rebase-status', 'rebase-abort']);
   assert.equal(definitions.git.actions.status.program, 'git');
+  assert.equal(definitions.git.actions.inspect.effect, 'read');
   assert.equal(definitions.git.actions['rebase-status'].effect, 'read');
   for (const name of ['rebase-start', 'rebase-finish', 'rebase-abort']) assert.equal(definitions.git.actions[name].effect, 'execute');
   assert.equal(definitions.gitlab.actions['mr-list'].effect, 'read');
+  assert.equal(definitions.gitlab.actions.comment.effect, 'remote-write');
   assert.equal(definitions.code.actions['find-compile-db'].effect, 'read');
   assert.equal(definitions.mr.actions['compare-refs'].effect, 'read');
+  assert.equal(definitions.mr.actions['update-description'].effect, 'remote-write');
   assert.equal(definitions.mr.actions['record-approval'].effect, 'local-write');
   assert.equal(definitions.mr.actions.publish.effect, 'remote-write');
   assert.deepEqual(definitions.mr.requires, ['gitlab']);

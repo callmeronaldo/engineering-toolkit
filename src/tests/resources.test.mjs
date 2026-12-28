@@ -47,7 +47,7 @@ test('all 11 portable snapshots have declared local references and no copied pri
       }
     }
   }
-  assert.equal(resources,77);
+  assert.equal(resources,80);
 });
 
 test('bundled action guidance uses the CLI instead of direct script invocation',()=>{
@@ -81,7 +81,15 @@ test('bundled action guidance uses the CLI instead of direct script invocation',
   assert(!maintenance.includes('./tools/skill-maintenance/skill-maintenance/scripts/'));
   const description=text('src/tools/mr/references/description.md');
   assert(description.includes('toolkit run mr compare-refs'));
+  assert(description.includes('toolkit run mr update-description'));
   assert(!description.includes('bash <skill-dir>/scripts/'));
+  const gitlabUpdate=text('src/tools/mr/references/description/gitlab-update.md');
+  assert(gitlabUpdate.includes('toolkit run mr update-description'));
+  const gitlabComment=text('src/tools/gitlab/references/comment.md');
+  assert(gitlabComment.includes('toolkit run gitlab comment'));
+  assert(gitlabComment.includes('toolkit info gitlab comment.reply'));
+  const gitCommit=text('src/tools/git/references/commit.md');
+  assert(gitCommit.includes('toolkit run git inspect'));
   const summary=text('src/tools/personal-work/references/summary.md');
   const mainline=text('src/tools/personal-work/references/summary/mainline.md');
   assert(mainline.includes('toolkit run personal-work merged-stats'));
@@ -168,4 +176,27 @@ test('generic review, test-plan and work-summary guidance do not hard-code proje
   assert(summary.includes('toolkit run redmine read'));
   assert(summary.includes('classificationId'));
   assert(summary.includes('不通过原始 API 读取'));
+});
+
+test('published content guidance points to one shared format reference',()=>{
+  const guide=file=>fs.readFileSync(path.join(projectRoot,file),'utf8');
+  const sharedPath='src/skills/engineering-toolkit/references/published-content-format.md';
+  const shared=guide(sharedPath);
+  for(const rule of ['结论前置','35 字','嵌套列表','需确认：','交付前检查']) assert(shared.includes(rule),rule);
+  assert(guide('src/skills/engineering-toolkit/references/document-format.md').includes('[对外发布正文格式](published-content-format.md)'));
+  assert(guide('src/skills/engineering-toolkit/SKILL.md').includes('[对外发布正文格式](references/published-content-format.md)'));
+  for(const file of [
+    'src/tools/gitlab/references/comment.md',
+    'src/tools/mr/references/comments.md',
+    'src/tools/mr/references/review.md',
+    'src/tools/mr/references/description.md',
+    'src/tools/redmine/SKILL.md',
+    'src/tools/redmine/references/draft-reply.md',
+    'src/tools/redmine/references/create-task.md',
+    'src/tools/redmine/references/create-bug.md',
+    'src/tools/redmine/references/create-plan.md',
+    'src/tools/redmine/references/issue-writes.md',
+    'src/tools/personal-work/references/timesheet.md',
+    'src/tools/personal-work/references/timesheet/registration.md',
+  ]) assert(guide(file).includes('references/published-content-format.md'),file);
 });

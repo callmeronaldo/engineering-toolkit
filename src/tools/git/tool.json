@@ -18,7 +18,8 @@
     "SKILL.md",
     "references/commit.md",
     "references/rebase.md",
-    "scripts/branch"
+    "scripts/branch",
+    "scripts/inspect.mjs"
   ],
   "requires": [],
   "manualOnly": false,
@@ -36,6 +37,43 @@
       "effect": "read",
       "output": "text",
       "commands": [],
+      "environment": [],
+      "timeoutMs": 60000,
+      "exitCodes": {
+        "0": "success"
+      }
+    },
+    "inspect": {
+      "description": "Read-only inspection of branch, upstream, commit range, fixup/squash markers, staged/unstaged overlap and in-progress Git operations",
+      "program": "node",
+      "script": "scripts/inspect.mjs",
+      "args": [],
+      "parameters": {
+        "base": {
+          "type": "string",
+          "required": false,
+          "flag": "--base"
+        },
+        "maxCommits": {
+          "type": "integer",
+          "required": false,
+          "flag": "--max-commits",
+          "min": 1,
+          "max": 200
+        },
+        "maxFiles": {
+          "type": "integer",
+          "required": false,
+          "flag": "--max-files",
+          "min": 1,
+          "max": 500
+        }
+      },
+      "effect": "read",
+      "output": "json",
+      "commands": [
+        "git"
+      ],
       "environment": [],
       "timeoutMs": 60000,
       "exitCodes": {

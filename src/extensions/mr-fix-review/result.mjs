@@ -27,10 +27,18 @@ function covered(values, expected) {
   const seen=new Set(values); return seen.size===values.length && seen.size===expected.size && [...seen].every(value=>expected.has(value));
 }
 
+function sanitizeError(text,limit=240) {
+  if(typeof text!=='string') return '';
+  const value=text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g,' ').replace(/\s+/g,' ').trim();
+  return value.length>limit?value.slice(0,limit)+'…':value;
+}
+
 export function evaluateReview(response,data,range,focus,omissions) {
   const value=response.result?.value;
   if(response.status!=='completed' || response.result?.kind!=='structured' || !conforms(value,reviewSchema)) {
-    return {incomplete:true,needsWork:false,reason:response.status==='completed'?'Invalid structured review result':`Reviewer status: ${response.status}`,value:null};
+    const detail=response.status==='completed'?'':sanitizeError(response.error);
+    const reason=response.status==='completed'?'Invalid structured review result':detail?`Reviewer status: ${response.status}（${detail}）`:`Reviewer status: ${response.status}`;
+    return {incomplete:true,needsWork:false,reason,value:null};
   }
   const expected=new Set(data.comments.filter(note=>note.system!==true || focus.includes(note.id)).map(note=>note.id));
   const completeComments=covered(value.comments.map(item=>item.noteId),expected);
