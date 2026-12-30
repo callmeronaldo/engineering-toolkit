@@ -37,28 +37,14 @@ function isAiReadableImageAttachment(attachment) {
   return AI_READABLE_IMAGE_EXTENSIONS.has(getAttachmentExtension(attachment));
 }
 
-function formatAttachmentList(attachments) {
+function formatAttachmentList(attachments, displayValue) {
   if (!attachments?.length) return "No attachments.";
 
   return attachments.map((attachment) => {
-    const id = attachment.id ?? "-";
-    const filename = getAttachmentFilename(attachment, "-");
-    const contentType = attachment.content_type || "-";
-    const filesize = attachment.filesize ?? "-";
-    const author = attachment.author?.name || "-";
-    const createdOn = attachment.created_on || "-";
-    const isImage = isImageAttachment(attachment);
-    const aiReadableImage = isAiReadableImageAttachment(attachment);
-
     return [
-      `- id: ${id}`,
-      `  filename: ${filename}`,
-      `  content_type: ${contentType}`,
-      `  filesize: ${filesize}`,
-      `  author: ${author}`,
-      `  created_on: ${createdOn}`,
-      `  is_image: ${isImage ? "true" : "false"}`,
-      `  ai_readable_image: ${aiReadableImage ? "true" : "false"}`,
+      `- ${displayValue(attachment)}`,
+      `  is_image: ${isImageAttachment(attachment)}`,
+      `  ai_readable_image: ${isAiReadableImageAttachment(attachment)}`,
       ...(attachment.id !== undefined ? [`  download: attachment-download --attachment-id=${attachment.id}`] : []),
     ].join("\n");
   }).join("\n\n");

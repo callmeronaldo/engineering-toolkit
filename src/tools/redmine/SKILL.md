@@ -48,7 +48,7 @@ toolkit run redmine read --input query.json --cwd <工作目录>
 
 ## 选择查询范围
 
-- **单张工单**：`issue` 含描述、历史和附件标记 `is_image`、`ai_readable_image`。`issue-replies` 只取非私密回复，`issue-relations` 核对关联方向。查项目和跟踪类型的可填字段用 `issue-fields`，可用 `field` 定位单个字段。只查项目版本用 `versions` 并指定 `projectId`。
+- **单张工单**：`issue` 展示工单响应中的业务字段、自定义字段实际值、非私密历史及附件元数据（含 `is_image`、`ai_readable_image`）。字段值按 JSON 表示，缺少值标为 `[missing]`，识别出的凭据字段标为 `[redacted]`。按私有资料处理输出，共享前复核脱敏。`issue-replies` 只取非私密回复，`issue-relations` 核对关联方向。查项目和跟踪类型的可填字段用 `issue-fields`，可用 `field` 定位单个字段。只查项目版本用 `versions` 并指定 `projectId`。
 - **跨工单回复**：`author-replies` 按 `updated_by` 查可见工单，包括已转派工单。按作者和本地日期复核，`records[].notes` 保留全文，排除私密、空白及纯字段变更。仅在明确授权的用户和时段内采集，不将原文写入共享日志。
 - **活动与工时**：`activity-summary` 和 `activity-log` 仅扫描当前指派给该用户且可见的工单。评论可能截断，不能据此认定没有历史回复。`time-report` 按 `spent_on` 汇总可见记录，`time-entries` 仅返回单页文本。
 

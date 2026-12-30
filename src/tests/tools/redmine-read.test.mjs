@@ -14,9 +14,19 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const responses = {
     '/issues/17.json': { issue: { id: 17, subject: 'Fixture',
-      custom_fields: [{ id: 4, name: 'Component', value: ['private-value'] }, { id: 5, name: 'Branch', value: '' },
-        { id: 6, name: '测试类型', value: '功能测试' }, { id: 7, name: 'Token type', value: 'private-value' }],
-      attachments: [{ id: 9, filename: 'image.png', content_type: 'image/png' }] } },
+      tracker: { id: 3, name: 'Bug' }, done_ratio: 0, plugin: { flag: false, password: 'private-value' },
+      custom_fields: [{ id: 4, name: 'Component', multiple: true, value: ['UI', 'API'] },
+        { id: 5, name: 'Branch', value: '' }, { id: 6, name: '测试类型', value: '功能测试' },
+        { id: 7, name: 'Token type', value: 'private-value' }, { id: 8, name: 'Count', value: 0 },
+        { id: 9, name: 'Enabled', value: false }, { id: 10, name: 'Unset', value: null },
+        { id: 11, name: 'Note', value: 'one\ntwo' }, { id: 12, name: 'Missing' }],
+      journals: [{ id: 13, notes: 'public note', details: [
+        { property: 'attr', name: 'fixed_version_id', old_value: '2', new_value: '3' },
+        { property: 'cf', name: '7', old_value: 'private-value', new_value: 'private-value' },
+        { property: 'cf', name: '4', new_value: ['API'] },
+      ] }, { id: 14, private_notes: true, notes: 'private note' }],
+      attachments: [{ id: 9, filename: 'image.png', content_type: 'image/png',
+        content_url: 'https://redmine.example.com/files/9?key=private-value' }] } },
     '/projects.json': { projects: [{ id: 1, identifier: 'demo' }], total_count: 1 },
     '/projects/demo/versions.json': { versions: [{ id: 2, name: 'Release' }] },
     '/issue_statuses.json': { issue_statuses: [{ id: 1, name: 'Open' }] },
@@ -64,10 +74,20 @@ test('Redmine reads preserve issue details, search filters, wiki paths and user 
   }
   const detail = await query('issue', { issueId: 17 });
   assert.match(detail, /Fixture[\s\S]*image.png[\s\S]*ai_readable_image: true/);
-  assert.match(detail, /4 Component: \[set\]\n- 5 Branch: \[empty\]/);
-  assert.doesNotMatch(detail, /private-value|功能测试/);
+  for (const text of ['"tracker":{"id":3,"name":"Bug"}', '"done_ratio":0', '"flag":false',
+    '4 Component: ["UI","API"] {"multiple":true}', '5 Branch: ""', '6 测试类型: "功能测试"',
+    '7 Token type: [redacted]', '8 Count: 0', '9 Enabled: false', '10 Unset: null',
+    '11 Note: "one\\ntwo"', '12 Missing: [missing]', 'https://redmine.example.com/files/9',
+    'public note', '"old_value":"2"', '"old_label":"Release"', '"new_value":["API"]']) {
+    assert(detail.includes(text), text);
+  }
+  assert.doesNotMatch(detail, /private-value|private note|\[object Object\]/);
+  responses['/issues/18.json'] = responses['/issues/17.json'];
+  const mismatch = await run('read', { resource: 'issue', issueId: 18 });
+  assert.match(mismatch.stderr, /expected issue/);
+  assert.equal(mismatch.stdout, '');
   const classify = classificationId => query('issue', { issueId: 17, classificationId });
-  assert.deepEqual(JSON.parse(await classify(6)), { issueId: 17, id: 6, name: '测试类型', value: '功能测试' });
+  assert.deepEqual(JSON.parse(await classify(6)), { issueId: 17, trackerId: 3, id: 6, name: '测试类型', value: '功能测试' });
   await assert.rejects(classify(4));
   await assert.rejects(classify(7));
   assert(requests.some(url => url.pathname === '/redmine/projects/demo/versions.json'));

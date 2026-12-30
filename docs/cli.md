@@ -149,6 +149,8 @@ printf '%s\n' '{"resource":"issue-replies","issueId":12345,"limit":1}' | ./toolk
 ./toolkit run redmine create --input approved-entry.json --confirm <digest>
 ```
 
+`redmine read` 的 `issue` 返回文本。默认显示当前账号可见的工单业务字段、附件元数据和非私密历史。自定义字段按 `ID 名称: JSON 值` 显示，保留数组、空字符串、`null`、`false` 和 `0`。`[missing]` 表示响应缺少 `value`，`[redacted]` 表示隐藏值。按字段名识别凭据，省略 HTTP(S) 链接中的用户信息、查询和片段。自由文本仍可能包含敏感内容，不要直接转发原始输出。只查分类短标签时传 `classificationId`。
+
 `redmine read` 的 `issue-fields` 查询指定项目与 tracker 的自定义字段、开放版本和推荐 Bug 版本。可选 `field` 接受字段名称或数字 ID 字符串，名称优先精确匹配，再匹配唯一子串。核对全部必填项时省略 `field`。只查目标项目版本用 `{"resource":"versions","projectId":123}`，返回各状态的版本，不访问全局自定义字段接口。省略 `projectId` 时仍汇总可见项目。
 
 `redmine create` 创建工单使用相同的预览与确认流程。输入至少包含 `"resource":"issue"`、`projectId` 和 `subject`。创建时可指定 `descriptionFile`、`customFieldsFile`，自定义字段需要明确 `trackerId`，目标版本通过 `fixedVersionId` 固定。成功时返回 `data.issue.id` 和 `data.issue_url`。`update` 的 `issue` 通过 `issueId` 修改指定字段，可同时追加 `notes` 或 `notesFile`；`create` 的 `reply` 仅追加回复。二者均回读核对，追加回复返回新增 `data.journal_id`。`update` 的 `reply` 通过 `issueId`、`journalId` 和 `issue-replies` 返回的 `notesSha256` 编辑本人已有的非私密回复，保留原日志 ID，回读同一条记录，成功返回 `data.issue_id`、`data.issue_url` 和 `data.journal_id`。完整参数见 `toolkit info redmine read`、`create`、`update`、`delete`（或 `toolkit info redmine --full`），使用方法见 `toolkit skill redmine`。`draft-reply` 只起草，不等同于发布回复。

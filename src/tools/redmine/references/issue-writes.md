@@ -40,7 +40,7 @@ toolkit run redmine update --input edit.json --confirm <digest>
 
 ## 校验失败诊断
 
-HTTP 422 只报告可识别的字段名和常见校验提示，不输出原始响应。未显示详情不代表没有字段错误。用 `read.issue` 查看同类工单的自定义字段 ID、名称和填写状态（`[set]` 或 `[empty]`），不能据此推断必填性或复制字段值。若 `field_scope` 为 `project`，按[创建工单指引](issue-writes/create.md)区分可见字段和已知约束。核对失败结果及字段要求后再预览，不自动重试。
+HTTP 422 只报告可识别的字段名和常见校验提示，不输出原始响应。未显示详情不代表没有字段错误。用 `read.issue` 核对同类工单的自定义字段 ID、名称和实际值。只复用已确认适用的值，不从历史值推断必填性或当前可选项。若 `field_scope` 为 `project`，按[创建工单指引](issue-writes/create.md)区分可见字段和已知约束。核对失败结果及字段要求后再预览，不自动重试。
 
 仅核对已有工单的分类时，向 `read.issue` 传入 `classificationId`（来自该工单的可见分类字段 ID）。此时只返回该分类的短标签及工单、项目、跟踪类型和字段标识，不返回正文、历史或其他字段值。历史分类不代表当前的可选项，不能替代 `issue-fields` 校验。
 
