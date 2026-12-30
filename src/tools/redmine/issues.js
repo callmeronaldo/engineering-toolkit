@@ -32,52 +32,62 @@ function formatIssueBlock(issue) {
   ].join("\n");
 }
 
-function formatIssueDetailOutput(issue, maps = {}) {
-  const header = [formatIssueBlock(issue)];
-  if (issue.custom_fields?.length) {
-    header.push("## Custom fields", issue.custom_fields.map(({ id, name, value }) => {
-      // Issue responses lack field types. Do not print arbitrary field values.
-      const filled = [value].flat().some(item => item != null && String(item).trim());
-      return `- ${id} ${name}: ${filled ? "[set]" : "[empty]"}`;
-    }).join("\n"));
-  }
-  const description = issue.description ? String(issue.description) : "";
-  const attachments = formatAttachmentList(issue.attachments);
-  const activity = formatIssueJournals(issue.journals, maps);
-  return [...header, "## Description", description, "## Attachments", attachments, "## Activity", activity].join("\n\n");
+const credential = /password|passwd|secret|token|credential|cookie|authorization|bearer|(?:api|private|access)[ _-]?key|密码|密钥|令牌|凭据|口令/i;
+
+function displayValue(value) {
+  return JSON.stringify(value, (key, item) => {
+    if (credential.test(key)) return "[redacted]";
+    if (typeof item === "string" && /^https?:\/\//i.test(item)) {
+      // Attachment links may carry temporary access keys.
+      return item.replace(/^(https?:\/\/)[^/?#\s]*@/i, "$1").replace(/[?#].*$/, "");
+    }
+    return item;
+  });
 }
 
-function formatIssueJournals(journals, maps = {}) {
-  if (!journals?.length) return "No activity.";
+function formatIssueDetailOutput(issue, maps) {
+  const { subject, description, custom_fields: fields = [], attachments, journals, ...metadata } = issue;
+  const header = [formatIssueBlock(issue), "## Metadata", displayValue(metadata)];
+  const fieldNames = new Map(fields.map(field => [String(field.id), field.name]));
+  if (fields.length) {
+    header.push("## Custom fields", fields.map(({ id, name, value, ...extra }) => {
+      if (credential.test(name)) return `- ${id} ${name}: [redacted]`;
+      const attributes = Object.keys(extra).length ? ` ${displayValue(extra)}` : "";
+      return `- ${id} ${name}: ${displayValue(value) ?? "[missing]"}${attributes}`;
+    }).join("\n"));
+  }
+  const activity = formatIssueJournals(journals?.filter(entry => !entry.private_notes), maps, fieldNames);
+  return [...header, "## Description", description ?? "", "## Attachments",
+    formatAttachmentList(attachments, displayValue), "## Activity", activity].join("\n\n");
+}
 
-  const attrMaps = {
-    status_id: maps.status || {},
-    priority_id: maps.priority || {},
-    fixed_version_id: maps.version || {},
-  };
+function formatIssueJournals(journals, maps, fieldNames) {
+  if (!journals?.length) return "No activity.";
 
   const blocks = [];
 
   for (const journal of journals) {
-    const user = journal.user?.name || "-";
-    const createdAt = journal.created_on || "-";
-    const notes = journal.notes?.trim() || "";
-    const details = journal.details || [];
+    const { notes, details = [], ...metadata } = journal;
 
     const detailLines = details.map((detail) => {
-      const { name = "-", property = "-" } = detail;
-      let oldValue = detail.old_value !== undefined ? String(detail.old_value) : "-";
-      let newValue = detail.new_value !== undefined ? String(detail.new_value) : "-";
-
-      if (property === "attr" && attrMaps[name]) {
-        oldValue = attrMaps[name][oldValue] || oldValue;
-        newValue = attrMaps[name][newValue] || newValue;
+      const { name, property } = detail;
+      const field = property === "cf" ? fieldNames.get(String(name)) : name;
+      const change = { ...detail };
+      for (const side of ["old", "new"]) {
+        const key = `${side}_value`;
+        if (!Object.hasOwn(detail, key)) continue;
+        if (!field || credential.test(field)) {
+          change[key] = "[redacted]";
+        } else if (property === "attr" && Object.hasOwn(maps, name)) {
+          const label = maps[name][detail[key]];
+          if (label) change[`${side}_label`] = label.name ?? label;
+        }
       }
-      return `- ${property}:${name} ${oldValue} -> ${newValue}`;
+      return `- ${displayValue(change)}`;
     });
 
     const section = [
-      `### ${createdAt} ${user}`,
+      `### ${displayValue(metadata)}`,
       ...(notes ? ["```\n" + notes + "\n```"] : []),
       ...(detailLines.length > 0 ? detailLines : []),
     ].join("\n");
@@ -175,15 +185,18 @@ async function handleIssueGet(args) {
   const response = await request("GET", `/issues/${args.issue_id}.json`, {
     query: { include: "journals,attachments" },
   });
+  if (response.issue?.id !== Number(args.issue_id)) {
+    throw new Error("Issue response does not contain the expected issue.");
+  }
   const [statusMap, priorityMap, versionData] = await Promise.all([
     getIssueStatusMap(),
     getIssuePriorityMap(),
     listVersions(),
   ]);
-  return formatIssueDetailOutput(response.issue || {}, {
-    status: statusMap,
-    priority: priorityMap,
-    version: versionData.versions || {},
+  return formatIssueDetailOutput(response.issue, {
+    status_id: statusMap,
+    priority_id: priorityMap,
+    fixed_version_id: versionData.versions,
   });
 }
 
